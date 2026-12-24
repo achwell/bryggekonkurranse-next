@@ -599,7 +599,7 @@ export const saveCompetitionJudgeReview = async (judgeId: string, competitionId:
   } finally { connection.release() }
 }
 
-export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, competitionId: string, options: { page: number; size: number; search: string; direction: string }) => {
+export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, competitionId: string, options: { page: number; size: number; search: string; direction: string; sort?: "name" | "entryId" }) => {
   const connection = await databasePool().getConnection()
   try {
     const competitions = await connection.query<Array<{ organizationId: string | null; organizationLocked: number | boolean | null; showJudgeNames: number | boolean }>>(
@@ -636,10 +636,11 @@ export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, compe
     const size = Math.max(1, Math.min(100, Math.trunc(options.size)))
     const page = Math.max(0, Math.trunc(options.page))
     const order = options.direction.toLowerCase() === "desc" ? "DESC" : "ASC"
+    const orderBy = options.sort === "entryId" ? "e.id" : "e.name"
     const idRows = await connection.query<Array<{ id: string }>>(
       `SELECT a.id FROM judging_assignments a JOIN beer_entries e ON e.id=a.entry_id JOIN judging_rounds r ON r.id=a.round_id
        JOIN beer_styles assigned_style ON assigned_style.id=e.style_id JOIN style_categories assigned_category ON assigned_category.id=assigned_style.category_id
-       WHERE ${where} ORDER BY e.name ${order}, e.id ASC LIMIT ? OFFSET ?`, [...params, size, page * size],
+       WHERE ${where} ORDER BY ${orderBy} ${order}, e.id ASC LIMIT ? OFFSET ?`, [...params, size, page * size],
     )
     const ids = idRows.map(({ id }) => id)
     if (!ids.length) return { items: [], page, size, totalItems, totalPages: Math.ceil(totalItems / size) } satisfies PagedList<JudgeAssignment>
@@ -713,6 +714,20 @@ export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, compe
     })
     return { items, page, size, totalItems, totalPages: Math.ceil(totalItems / size) } satisfies PagedList<JudgeAssignment>
   } finally { connection.release() }
+}
+
+export const listCompetitionJudgeAssignments = async (judgeId: string, competitionId: string) => {
+  const options = { size: 100, search: "", direction: "asc", sort: "entryId" as const }
+  const firstPage = await listCompetitionJudgeAssignmentsPage(judgeId, competitionId, { ...options, page: 0 })
+  if (typeof firstPage === "string") return firstPage
+
+  const items = [...firstPage.items]
+  for (let page = 1; page < firstPage.totalPages; page += 1) {
+    const result = await listCompetitionJudgeAssignmentsPage(judgeId, competitionId, { ...options, page })
+    if (typeof result === "string") return result
+    items.push(...result.items)
+  }
+  return items
 }
 
 export const previewCompetitionResults = async (actorId: string, competitionId: string) => {
