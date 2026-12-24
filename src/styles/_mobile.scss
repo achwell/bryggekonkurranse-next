@@ -1,0 +1,298 @@
+// Keep the judge and brewer workflows comfortable on narrow touch screens.
+@media (max-width: 640px) {
+  body {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button,
+  .site-nav-link {
+    min-height: 2.75rem;
+  }
+
+  main {
+    padding-top: 1rem;
+    padding-bottom: 5.75rem;
+  }
+
+  dialog {
+    width: calc(100vw - 1rem);
+    max-width: 36rem;
+    max-height: calc(100dvh - 1rem);
+    margin: auto;
+    overflow-y: auto;
+  }
+
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .site-nav-link {
+    white-space: nowrap;
+  }
+
+  .mobile {
+    &__role-home {
+      margin-block: 0.25rem;
+    }
+
+    &__card {
+      border: 1px solid var(--color-line-subtle);
+      border-radius: 0.85rem;
+      background: white;
+    }
+
+    &__role-action {
+      display: grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 4.25rem;
+      padding: 0.75rem;
+      color: var(--color-ink);
+      text-align: left;
+
+      span:nth-child(2) {
+        display: grid;
+        gap: 0.15rem;
+      }
+      small {
+        color: var(--color-accent);
+        font-size: 0.8rem;
+      }
+    }
+
+    &__role-icon {
+      display: grid;
+      width: 2.5rem;
+      height: 2.5rem;
+      place-items: center;
+      border-radius: 0.75rem;
+      background: var(--color-surface-highlight);
+      color: var(--color-accent);
+      font-size: 1.2rem;
+    }
+
+    @at-root {
+      .competition {
+        &__tabs {
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          background: var(--color-surface-subtle);
+          scrollbar-width: none;
+
+          &::-webkit-scrollbar {
+            display: none;
+          }
+        }
+      }
+    }
+
+    &__start-screen {
+      display: grid;
+      gap: 1.25rem;
+      padding-bottom: 5.5rem;
+    }
+    &__welcome {
+      display: grid;
+      gap: 0.25rem;
+      padding: 1rem 0 0.25rem;
+    }
+    &__welcome h2 {
+      margin: 0;
+      color: var(--color-ink);
+      font-family: var(--font-serif), serif;
+      font-size: 1.85rem;
+      font-weight: 750;
+      letter-spacing: -0.04em;
+    }
+    &__welcome p {
+      margin: 0;
+      color: var(--color-accent);
+    }
+    &__welcome &__eyebrow {
+      color: var(--color-accent);
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    &__home-section {
+      display: grid;
+      gap: 0.65rem;
+    }
+    &__section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    &__section-heading h3 {
+      margin: 0;
+      font-family: var(--font-serif), serif;
+      font-size: 1.05rem;
+    }
+    &__section-heading > span {
+      display: grid;
+      min-width: 1.6rem;
+      height: 1.6rem;
+      place-items: center;
+      border-radius: 99px;
+      background: var(--color-surface-highlight);
+      color: var(--color-accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    &__competition-list {
+      display: grid;
+      gap: 0.55rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    &__competition-card {
+      display: grid;
+      grid-template-columns: 2.7rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.7rem;
+      min-height: 4.3rem;
+      padding: 0.7rem;
+      color: var(--color-ink);
+      text-decoration: none;
+    }
+    &__card-icon {
+      display: grid;
+      width: 2.55rem;
+      height: 2.55rem;
+      place-items: center;
+      border-radius: 0.8rem;
+      background: var(--color-surface-highlight);
+      color: var(--color-accent);
+      font-size: 1.2rem;
+    }
+    &__card-main {
+      display: grid;
+      min-width: 0;
+      gap: 0.15rem;
+    }
+    &__card-main strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    &__card-main small {
+      color: var(--color-accent);
+      font-size: 0.75rem;
+    }
+    &__empty {
+      margin: 0;
+      padding: 0.9rem;
+      border-radius: 0.8rem;
+      background: white;
+      color: var(--color-accent);
+      font-size: 0.9rem;
+    }
+    &__all-competitions {
+      overflow: hidden;
+    }
+    &__all-competitions > button {
+      display: flex;
+      width: 100%;
+      min-height: 3.25rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      border: 0;
+      background: transparent;
+      color: var(--color-accent-strong);
+      cursor: pointer;
+      font-weight: 650;
+      text-align: left;
+    }
+    &__all-competitions > button[aria-expanded="true"] {
+      border-bottom: 1px solid var(--color-line-subtle);
+    }
+    &__all-competitions-content {
+      padding: 0.75rem;
+    }
+    &__all-competitions-content > div {
+      scroll-margin-top: 1rem;
+    }
+    &__bottom-nav {
+      position: fixed;
+      z-index: 10;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 0.45rem 0.5rem max(0.45rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--color-line-subtle);
+      background: rgb(255 255 255 / 96%);
+      box-shadow: 0 -5px 18px rgb(25 43 45 / 7%);
+      backdrop-filter: blur(12px);
+    }
+    &__bottom-nav a {
+      display: grid;
+      min-height: 3rem;
+      align-content: center;
+      justify-items: center;
+      gap: 0.1rem;
+      border-radius: 0.7rem;
+      color: var(--color-accent);
+      text-decoration: none;
+    }
+    &__bottom-nav a[aria-current="page"] {
+      background: var(--color-surface-highlight);
+      color: var(--color-accent-strong);
+    }
+    &__bottom-nav a span {
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+    &__bottom-nav a small {
+      font-size: 0.68rem;
+      font-weight: 650;
+    }
+    &__bottom-nav--judge {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    &__bottom-nav--brewer {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    &__bottom-nav--judge#{&}__bottom-nav--brewer {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    &__bottom-nav a {
+      min-width: 0;
+    }
+    &__bottom-nav a small {
+      max-width: 100%;
+      font-size: 0.62rem;
+      line-height: 1.15;
+      text-align: center;
+    }
+    &__org-picker {
+      display: block;
+      flex: 0 1 7.5rem;
+      min-width: 5rem;
+      color: white;
+    }
+    &__org-picker select {
+      min-height: 2.75rem;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid rgb(255 255 255 / 35%);
+      border-radius: 0.375rem;
+      background: transparent;
+      padding: 0.35rem 0.4rem;
+      color: white;
+      font-size: 0.75rem;
+      text-overflow: ellipsis;
+    }
+    &__org-picker option {
+      background: white;
+      color: var(--color-ink);
+    }
+  }
+}

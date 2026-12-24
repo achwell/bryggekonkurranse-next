@@ -1,0 +1,22 @@
+RewriteEngine On
+
+# Keep static files and directories on Apache's normal file-serving path.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [END]
+
+# Explicit status pages. Apache serves index.html as the error document while
+# retaining the response status for direct requests and page reloads.
+ErrorDocument 401 /index.html
+ErrorDocument 403 /index.html
+ErrorDocument 404 /index.html
+RewriteRule ^401/?$ - [R=401,L]
+RewriteRule ^403/?$ - [R=403,L]
+RewriteRule ^404/?$ - [R=404,L]
+
+# Known React routes return the app shell with HTTP 200.
+RewriteRule ^$ index.html [END]
+RewriteRule ^(innlogging|glemt-passord|tilbakestill-passord|registrering|organisasjon/opprett|brukeradministrasjon|organisasjoner|konkurranser|typedefinisjoner|min-konto)/?$ index.html [END]
+
+# Unknown document routes use the app shell with a real HTTP 404 response.
+RewriteRule ^ - [R=404,L]

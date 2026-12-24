@@ -1,0 +1,52 @@
+.switch {
+  display: block;
+  min-height: 2.75rem;
+  margin: 0.65rem auto 0;
+  padding-inline: 0.65rem;
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+a.switch {
+  display: flex;
+  align-items: center;
+}
+
+.error,
+.notice,
+.hint {
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.field-error {
+  margin-block-start: -0.5rem;
+}
+
+.notice {
+  color: var(--color-success);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.hint {
+  color: var(--color-accent);
+}
+
+.hint {
+  form & {
+    margin-block-start: -0.5rem;
+  }
+
+  &.profile-hint {
+    margin-block-start: 0.25rem;
+  }
+}
