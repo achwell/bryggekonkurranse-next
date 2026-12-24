@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { confirmPasswordReset, requestPasswordReset } from "@/api/generated"
 import { createQueryClient } from "@/app/queryClient"
 
-import { passwordResetApi, useConfirmPasswordResetMutation, useRequestPasswordResetMutation } from "./passwordResetApi"
+import { useConfirmPasswordResetMutation, useRequestPasswordResetMutation } from "./passwordResetApi"
 
 vi.mock("@/api/generated", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/generated")>()
@@ -37,7 +37,7 @@ describe("password reset TanStack mutations", () => {
       .mockResolvedValue({ data: undefined } as never)
   })
 
-  it("requests a password reset and retains the parallel RTK endpoint", async () => {
+  it("requests a password reset", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useRequestPasswordResetMutation(), { wrapper })
     const options = { body: { email: "person@example.com" }, throwOnError: true } as const
@@ -45,10 +45,9 @@ describe("password reset TanStack mutations", () => {
     await result.current.mutateAsync(options)
 
     expect(requestPasswordReset).toHaveBeenCalledWith(options)
-    expect(passwordResetApi.endpoints.requestPasswordReset).toBeDefined()
   })
 
-  it("confirms a password reset and retains the parallel RTK endpoint", async () => {
+  it("confirms a password reset", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useConfirmPasswordResetMutation(), { wrapper })
     const options = { body: { token: "reset-token", password: "new-secret" }, throwOnError: true } as const
@@ -56,6 +55,5 @@ describe("password reset TanStack mutations", () => {
     await result.current.mutateAsync(options)
 
     expect(confirmPasswordReset).toHaveBeenCalledWith(options)
-    expect(passwordResetApi.endpoints.confirmPasswordReset).toBeDefined()
   })
 })

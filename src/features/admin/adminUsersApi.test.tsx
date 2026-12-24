@@ -7,7 +7,6 @@ import { client } from "@/api/generated/client.gen"
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  adminUsersApi,
   adminUsersQueryKeys,
   invalidateAdminUsersQueries,
   useAdminUsersPageQuery,
@@ -69,11 +68,5 @@ describe("administrator user TanStack query", () => {
     await invalidateAdminUsersQueries(queryClient)
 
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
-  })
-})
-
-describe("RTK administrator user endpoint during migration", () => {
-  it("keeps the RTK Query page endpoint registered", () => {
-    expect(adminUsersApi.endpoints.adminUsersPage).toBeDefined()
   })
 })

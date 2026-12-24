@@ -1,4 +1,3 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { useMutation, useQuery } from "@tanstack/react-query"
 
 import {
@@ -16,15 +15,7 @@ import {
   updateStyleGuideline,
   uploadStyleGuidelineVersionSource,
 } from "@/api/client"
-import type { StyleImportPreview } from "@/api/generated/types.gen"
-import { authApi, queryError } from "@/features/auth/sessionApi"
-import type {
-  StyleGuidelineDetails,
-  StyleGuidelineSummary,
-  StyleVersionDetails,
-  VersionPath,
-  VersionSnapshot,
-} from "@/types"
+import type { VersionPath, VersionSnapshot } from "@/types"
 
 export const styleGuidelineKeys = {
   all: ["style-guidelines"] as const,
@@ -35,142 +26,6 @@ export const styleGuidelineKeys = {
   version: ({ guidelineId, versionId }: VersionPath) =>
     [...styleGuidelineKeys.versionPrefix(versionId), guidelineId] as const,
 }
-
-const runQuery = async <T>(request: () => Promise<T>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
-  try {
-    return { data: await request() }
-  } catch (failure) {
-    return { error: queryError(failure) }
-  }
-}
-
-export const styleGuidelinesApi = authApi.enhanceEndpoints({ addTagTypes: ["StyleGuidelines"] }).injectEndpoints({
-  endpoints: (build) => ({
-    createStyleGuideline: build.mutation<unknown, Parameters<typeof createStyleGuideline<true>>[0]>({
-      queryFn: (options) => runQuery(() => createStyleGuideline(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    updateStyleGuideline: build.mutation<unknown, Parameters<typeof updateStyleGuideline<true>>[0]>({
-      queryFn: (options) => runQuery(() => updateStyleGuideline(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    deleteStyleGuideline: build.mutation<unknown, Parameters<typeof deleteStyleGuideline<true>>[0]>({
-      queryFn: (options) => runQuery(() => deleteStyleGuideline(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    setDefaultStyleGuideline: build.mutation<unknown, Parameters<typeof setDefaultStyleGuideline<true>>[0]>({
-      queryFn: (options) => runQuery(() => setDefaultStyleGuideline(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    createStyleGuidelineVersion: build.mutation<unknown, Parameters<typeof createStyleGuidelineVersion<true>>[0]>({
-      queryFn: (options) => runQuery(() => createStyleGuidelineVersion(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    deleteStyleGuidelineVersion: build.mutation<unknown, Parameters<typeof deleteStyleGuidelineVersion<true>>[0]>({
-      queryFn: (options) => runQuery(() => deleteStyleGuidelineVersion(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    uploadStyleGuidelineVersionSource: build.mutation<
-      void,
-      Parameters<typeof uploadStyleGuidelineVersionSource<true>>[0]
-    >({
-      queryFn: (options) => runQuery(async () => void (await uploadStyleGuidelineVersionSource(options))),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    importStyleGuidelineVersion: build.mutation<
-      StyleVersionDetails,
-      Parameters<typeof importStyleGuidelineVersion<true>>[0]
-    >({
-      async queryFn(options) {
-        try {
-          const { data } = await importStyleGuidelineVersion(options)
-          return { data }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-    previewStyleGuidelineImport: build.mutation<
-      StyleImportPreview,
-      Parameters<typeof previewStyleGuidelineImport<true>>[0]
-    >({
-      async queryFn(options) {
-        try {
-          const { data } = await previewStyleGuidelineImport(options)
-          return { data }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-    }),
-    styleGuidelines: build.query<StyleGuidelineSummary[], void>({
-      queryFn: (_arg, { signal }) =>
-        runQuery(async () => (await listStyleGuidelines({ cache: "no-store", signal, throwOnError: true })).data),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleGuideline: build.query<StyleGuidelineDetails, string>({
-      queryFn: (guidelineId, { signal }) =>
-        runQuery(
-          async () =>
-            (
-              await getStyleGuideline({
-                path: { guidelineId },
-                cache: "no-store",
-                signal,
-                throwOnError: true,
-              })
-            ).data,
-        ),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleGuidelineOptions: build.query<StyleGuidelineDetails[], void>({
-      queryFn: (_arg, { signal }) =>
-        runQuery(async () => {
-          const options = { cache: "no-store", signal, throwOnError: true } as const
-          const { data } = await listStyleGuidelines(options)
-          return Promise.all(
-            data.map(async ({ id }) => (await getStyleGuideline({ ...options, path: { guidelineId: id } })).data),
-          )
-        }),
-      providesTags: ["StyleGuidelines"],
-      keepUnusedDataFor: 0,
-    }),
-    styleVersion: build.query<VersionSnapshot, VersionPath>({
-      queryFn: (path, { signal }) =>
-        runQuery(async () => {
-          const { data, response } = await getStyleGuidelineVersion({
-            path,
-            cache: "no-store",
-            signal,
-            throwOnError: true,
-          })
-          return { version: data, etag: response.headers.get("ETag") ?? "" }
-        }),
-      providesTags: (_data, _error, { versionId }) => [{ type: "StyleGuidelines", id: versionId }],
-      keepUnusedDataFor: 0,
-    }),
-    setDefaultStyleVersion: build.mutation<unknown, Parameters<typeof setDefaultStyleVersion<true>>[0]>({
-      queryFn: (options) => runQuery(() => setDefaultStyleVersion(options)),
-      invalidatesTags: ["StyleGuidelines"],
-    }),
-  }),
-})
-
-export const {
-  useCreateStyleGuidelineMutation: useRtkCreateStyleGuidelineMutation,
-  useUpdateStyleGuidelineMutation: useRtkUpdateStyleGuidelineMutation,
-  useDeleteStyleGuidelineMutation: useRtkDeleteStyleGuidelineMutation,
-  useSetDefaultStyleGuidelineMutation: useRtkSetDefaultStyleGuidelineMutation,
-  useCreateStyleGuidelineVersionMutation: useRtkCreateStyleGuidelineVersionMutation,
-  useDeleteStyleGuidelineVersionMutation: useRtkDeleteStyleGuidelineVersionMutation,
-  useUploadStyleGuidelineVersionSourceMutation: useRtkUploadStyleGuidelineVersionSourceMutation,
-  useImportStyleGuidelineVersionMutation: useRtkImportStyleGuidelineVersionMutation,
-  usePreviewStyleGuidelineImportMutation: useRtkPreviewStyleGuidelineImportMutation,
-  useSetDefaultStyleVersionMutation: useRtkSetDefaultStyleVersionMutation,
-} = styleGuidelinesApi
 
 export const useStyleGuidelinesQuery = () =>
   useQuery({

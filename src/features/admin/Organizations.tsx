@@ -1,13 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { type SubmitEvent, useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError, type OrganizationRecord } from "@/api/client"
 import { t } from "@/i18n/messages"
 import { dangerButton, primaryButton, secondaryButton } from "@/shared/buttonStyles"
 
 import {
-  invalidateOrganizations,
   invalidateOrganizationsQuery,
   useCreateOrganizationMutation,
   useDeleteOrganizationMutation,
@@ -17,7 +15,6 @@ import {
 } from "./organizationsApi"
 
 export const Organizations = () => {
-  const dispatch = useDispatch()
   const queryClient = useQueryClient()
   const organizationsQuery = useOrganizationsQuery()
   const createOrganizationMutation = useCreateOrganizationMutation()
@@ -37,7 +34,6 @@ export const Organizations = () => {
     setNotice("")
     try {
       await operation()
-      dispatch(invalidateOrganizations())
       await invalidateOrganizationsQuery(queryClient)
       setNotice(success)
     } catch (failure) {

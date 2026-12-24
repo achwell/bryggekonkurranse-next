@@ -14,7 +14,6 @@ import {
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  adminUserMutationsApi,
   useCreateAdminUserMutation,
   useDeleteAdminUserMutation,
   useSetAdminJudgeActiveMutation,
@@ -97,7 +96,7 @@ describe("administrator user TanStack mutations", () => {
     expect(deleteUser).toHaveBeenCalledWith(deleteOptions)
   })
 
-  it("updates membership, lock, and judge status and keeps RTK endpoints registered", async () => {
+  it("updates membership, lock, and judge status", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(
       () => ({
@@ -118,11 +117,5 @@ describe("administrator user TanStack mutations", () => {
     expect(setOrganizationMembership).toHaveBeenCalledWith("org-1", "user-1", ["JUDGE"], true)
     expect(setUserLocked).toHaveBeenCalledWith("user-1", true)
     expect(setJudgeActive).toHaveBeenCalledWith(active)
-    expect(adminUserMutationsApi.endpoints.createAdminUser).toBeDefined()
-    expect(adminUserMutationsApi.endpoints.updateAdminUser).toBeDefined()
-    expect(adminUserMutationsApi.endpoints.deleteAdminUser).toBeDefined()
-    expect(adminUserMutationsApi.endpoints.setAdminOrganizationMembership).toBeDefined()
-    expect(adminUserMutationsApi.endpoints.setAdminUserLocked).toBeDefined()
-    expect(adminUserMutationsApi.endpoints.setAdminJudgeActive).toBeDefined()
   })
 })

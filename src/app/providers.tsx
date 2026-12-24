@@ -13,7 +13,6 @@ const AppShell = dynamic(() => import("@/app/LegacyLayout").then((module) => mod
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false)
-  const [store, setStore] = useState<import("@reduxjs/toolkit").EnhancedStore | null>(null)
   useEffect(() => {
     void (async () => {
       const language = getLanguage()
@@ -26,14 +25,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
           language === "nb" ? await import("@/i18n/catalog.nb.json") : await import("@/i18n/catalog.en.json")
         installMessages(language, catalog.default)
       }
-      const { store: appStore } = await import("@/app/store")
-      setStore(appStore)
       setReady(true)
     })()
   }, [])
-  if (!ready || !store) return <output className="block">Laster…</output>
+  if (!ready) return <output className="block">Laster…</output>
   return (
-    <ClientProviders store={store}>
+    <ClientProviders>
       <AppShell>{children}</AppShell>
     </ClientProviders>
   )

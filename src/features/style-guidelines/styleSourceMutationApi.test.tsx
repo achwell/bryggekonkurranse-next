@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { uploadStyleGuidelineVersionSource } from "@/api/client"
 import { createQueryClient } from "@/app/queryClient"
 
-import { styleGuidelinesApi, useUploadStyleGuidelineVersionSourceMutation } from "./styleGuidelinesApi"
+import { useUploadStyleGuidelineVersionSourceMutation } from "./styleGuidelinesApi"
 
 vi.mock("@/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/client")>()
@@ -35,7 +35,7 @@ describe("style source TanStack mutation", () => {
       .mockResolvedValue(undefined as never),
   )
 
-  it("uploads the source with edition and keeps the RTK mutation available", async () => {
+  it("uploads the source with edition", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useUploadStyleGuidelineVersionSourceMutation(), { wrapper })
     const file = new File(["<styles />"], "styles.xml", { type: "application/xml" })
@@ -48,6 +48,5 @@ describe("style source TanStack mutation", () => {
     await result.current.mutateAsync(input)
 
     expect(uploadStyleGuidelineVersionSource).toHaveBeenCalledWith(input)
-    expect(styleGuidelinesApi.endpoints.uploadStyleGuidelineVersionSource).toBeDefined()
   })
 })

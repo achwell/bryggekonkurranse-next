@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiRequestError, login, logout, profile, register, registerOrganization } from "@/api/client"
 import { createQueryClient } from "@/app/queryClient"
 import {
-  authApi,
   profileQueryKey,
   useLoginMutation,
   useLogoutMutation,
@@ -78,7 +77,7 @@ describe("session queries", () => {
     expect(result.current.isError).toBe(false)
   })
 
-  it("submits credentials through TanStack and keeps the RTK login mutation available", async () => {
+  it("submits credentials through TanStack", async () => {
     vi.mocked(login).mockResolvedValue({ data: undefined } as never)
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useLoginMutation(), { wrapper })
@@ -87,10 +86,9 @@ describe("session queries", () => {
     await result.current.mutateAsync(options)
 
     expect(login).toHaveBeenCalledWith(options)
-    expect(authApi.endpoints.login).toBeDefined()
   })
 
-  it("registers an account through TanStack and keeps RTK parallel", async () => {
+  it("registers an account through TanStack", async () => {
     vi.mocked(register).mockResolvedValue({ data: undefined } as never)
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useRegisterAccountMutation(), { wrapper })
@@ -102,10 +100,9 @@ describe("session queries", () => {
     await result.current.mutateAsync(options)
 
     expect(register).toHaveBeenCalledWith(options)
-    expect(authApi.endpoints.registerAccount).toBeDefined()
   })
 
-  it("registers an organization through TanStack and keeps RTK parallel", async () => {
+  it("registers an organization through TanStack", async () => {
     vi.mocked(registerOrganization).mockResolvedValue({ data: undefined } as never)
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useRegisterOrganizationMutation(), { wrapper })
@@ -120,7 +117,6 @@ describe("session queries", () => {
     await result.current.mutateAsync(options)
 
     expect(registerOrganization).toHaveBeenCalledWith(options)
-    expect(authApi.endpoints.registerOrganization).toBeDefined()
   })
 
   it("preserves non-401 profile failures for the layout retry UI", async () => {
@@ -163,15 +159,5 @@ describe("session queries", () => {
 
     await waitFor(() => expect(result.current.logout.isError).toBe(true))
     expect(queryClient.getQueryData(profileQueryKey)).toEqual(profileData)
-  })
-})
-
-describe("RTK session endpoints during migration", () => {
-  it("keeps the existing RTK Query endpoints registered", () => {
-    expect(authApi.endpoints.profile).toBeDefined()
-    expect(authApi.endpoints.logout).toBeDefined()
-    expect(authApi.endpoints.login).toBeDefined()
-    expect(authApi.endpoints.registerAccount).toBeDefined()
-    expect(authApi.endpoints.registerOrganization).toBeDefined()
   })
 })

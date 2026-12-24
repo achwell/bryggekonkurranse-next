@@ -1,8 +1,6 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
 
 import { client } from "@/api/generated/client.gen"
-import { authApi, queryError } from "@/features/auth/sessionApi"
 import type { AdminUser, PagedList } from "@/types"
 
 export type AdminUsersPageParams = {
@@ -32,23 +30,6 @@ const fetchAdminUsersPage = async (params: AdminUsersPageParams, signal?: AbortS
   return response.data as PagedList<AdminUser>
 }
 
-export const adminUsersApi = authApi.injectEndpoints({
-  endpoints: (build) => ({
-    adminUsersPage: build.query<PagedList<AdminUser>, AdminUsersPageParams>({
-      async queryFn(params, { signal }): Promise<{ data: PagedList<AdminUser> } | { error: FetchBaseQueryError }> {
-        try {
-          return { data: await fetchAdminUsersPage(params, signal) }
-        } catch (failure) {
-          return { error: queryError(failure) }
-        }
-      },
-      providesTags: ["AdminUsers"],
-    }),
-  }),
-})
-
-export const { useAdminUsersPageQuery: useRtkAdminUsersPageQuery } = adminUsersApi
-
 export const adminUsersQueryKeys = {
   all: ["admin-users"] as const,
   page: (params: AdminUsersPageParams) => ["admin-users", "page", params] as const,
@@ -63,5 +44,3 @@ export const useAdminUsersPageQuery = (params: AdminUsersPageParams, enabled = t
 
 export const invalidateAdminUsersQueries = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: adminUsersQueryKeys.all })
-
-export const invalidateAdminUsers = () => adminUsersApi.util.invalidateTags(["AdminUsers"])

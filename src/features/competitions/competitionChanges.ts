@@ -1,21 +1,24 @@
-import { authApi } from "@/features/auth/sessionApi"
+import type { QueryClient } from "@tanstack/react-query"
 
-export const invalidateEntryChange = (id: string) =>
-  authApi.util.invalidateTags([
-    "Competitions",
-    { type: "BeerEntries", id },
-    { type: "JudgingWorkspace", id },
-    { type: "JudgeAssignments", id },
+import { invalidateBeerEntryQueries } from "./beerEntriesApi"
+import { invalidateCompetitionQueries } from "./competitionsApi"
+import { invalidateJudgingQueries } from "@/features/judging/judgingApi"
+import { invalidateResultQueries } from "@/features/results/resultsApi"
+
+export const invalidateEntryChange = (queryClient: QueryClient, id: string) =>
+  Promise.all([
+    invalidateCompetitionQueries(queryClient),
+    invalidateBeerEntryQueries(queryClient, id),
+    invalidateJudgingQueries(queryClient, id),
   ])
 
 export const invalidateJudgingChange = (
+  queryClient: QueryClient,
   id: string,
   { entries = false, ranking = false }: { entries?: boolean; ranking?: boolean } = {},
-) =>
-  authApi.util.invalidateTags([
-    "Competitions",
-    { type: "JudgingWorkspace", id },
-    { type: "JudgeAssignments", id },
-    ...(entries ? [{ type: "BeerEntries" as const, id }] : []),
-    ...(ranking ? [{ type: "CompetitionRanking" as const, id }] : []),
-  ])
+) => {
+  const invalidations = [invalidateCompetitionQueries(queryClient), invalidateJudgingQueries(queryClient, id)]
+  if (entries) invalidations.push(invalidateBeerEntryQueries(queryClient, id))
+  if (ranking) invalidations.push(invalidateResultQueries(queryClient, id))
+  return Promise.all(invalidations)
+}

@@ -7,7 +7,6 @@ import { createJudgingPanel, deleteJudgingPanel, updateJudgingPanel, updateJudgi
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  judgingPanelMutationsApi,
   useCreateJudgingPanelMutation,
   useDeleteJudgingPanelMutation,
   useUpdateJudgingPanelDetailsMutation,
@@ -96,14 +95,5 @@ describe("judging panel TanStack mutations", () => {
 
     expect(updateJudgingPanelDetails).toHaveBeenCalledWith(detailsOptions)
     expect(updateJudgingPanel).toHaveBeenCalledWith(assignOptions)
-  })
-})
-
-describe("RTK judging panel mutations during migration", () => {
-  it("keeps parallel RTK Query endpoints registered", () => {
-    expect(judgingPanelMutationsApi.endpoints.createJudgingPanel).toBeDefined()
-    expect(judgingPanelMutationsApi.endpoints.deleteJudgingPanel).toBeDefined()
-    expect(judgingPanelMutationsApi.endpoints.updateJudgingPanel).toBeDefined()
-    expect(judgingPanelMutationsApi.endpoints.updateJudgingPanelDetails).toBeDefined()
   })
 })

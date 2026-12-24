@@ -7,7 +7,6 @@ import { importStyleGuidelineVersion, previewStyleGuidelineImport } from "@/api/
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  styleGuidelinesApi,
   useImportStyleGuidelineVersionMutation,
   usePreviewStyleGuidelineImportMutation,
 } from "./styleGuidelinesApi"
@@ -37,7 +36,7 @@ describe("style import TanStack mutation", () => {
     vi.mocked(previewStyleGuidelineImport).mockReset()
   })
 
-  it("imports the reviewed version and keeps RTK parallel", async () => {
+  it("imports the reviewed version", async () => {
     const imported = { id: "version-2", label: "2026" }
     vi.mocked(importStyleGuidelineVersion).mockResolvedValue({ data: imported } as never)
     const { wrapper } = createWrapper()
@@ -51,10 +50,9 @@ describe("style import TanStack mutation", () => {
     await expect(result.current.mutateAsync(input)).resolves.toEqual(imported)
 
     expect(importStyleGuidelineVersion).toHaveBeenCalledWith(input)
-    expect(styleGuidelinesApi.endpoints.importStyleGuidelineVersion).toBeDefined()
   })
 
-  it("previews the selected source and keeps the RTK preview mutation available", async () => {
+  it("previews the selected source", async () => {
     const preview = { revision: 3, format: "BJCP", edition: "2026", versionLabel: "2026", conflicts: [] }
     vi.mocked(previewStyleGuidelineImport).mockResolvedValue({ data: preview } as never)
     const { wrapper } = createWrapper()
@@ -68,6 +66,5 @@ describe("style import TanStack mutation", () => {
     await expect(result.current.mutateAsync(input)).resolves.toEqual(preview)
 
     expect(previewStyleGuidelineImport).toHaveBeenCalledWith(input)
-    expect(styleGuidelinesApi.endpoints.previewStyleGuidelineImport).toBeDefined()
   })
 })

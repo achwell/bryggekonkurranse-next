@@ -1,8 +1,5 @@
-import { useDispatch } from "react-redux"
-
 import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
-import { invalidateRanking } from "@/features/results/resultsApi"
 import { t } from "@/i18n/messages"
 import { useNavigate } from "@/shared/nextRouterHooks"
 import { useNextSearchParams as useSearchParams } from "@/shared/useNextSearchParams"
@@ -18,7 +15,6 @@ import { competitionLink } from "./CompetitionTable"
 import { useCompetitionsList } from "./useCompetitionsList"
 
 export const useCompetitionMutations = (refreshSession: () => Promise<void>, onNotice: (notice: string) => void) => {
-  const dispatch = useDispatch()
   const createMutation = useCreateCompetitionMutation()
   const updateMutation = useUpdateCompetitionMutation()
   const organizersMutation = useUpdateCompetitionOrganizersMutation()
@@ -47,7 +43,6 @@ export const useCompetitionMutations = (refreshSession: () => Promise<void>, onN
   const update = (competition: CompetitionDetails, body: CompetitionWrite) =>
     run(async () => {
       await updateMutation.mutateAsync({ path: { id: competition.id }, body, throwOnError: true })
-      dispatch(invalidateRanking(competition.id))
       onNotice(t("competitionUpdated"))
     })
 

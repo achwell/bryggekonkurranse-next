@@ -1,8 +1,6 @@
-import type { FetchBaseQueryError } from "@reduxjs/toolkit/query"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { createCompetition, deleteCompetition, updateCompetition, updateCompetitionOrganizers } from "@/api/client"
-import { authApi, queryError } from "@/features/auth/sessionApi"
 import { invalidateResultQueries } from "@/features/results/resultsApi"
 
 import { invalidateCompetitionQueries } from "./competitionsApi"
@@ -11,42 +9,6 @@ type CreateCompetitionOptions = Parameters<typeof createCompetition<true>>[0]
 type UpdateCompetitionOptions = Parameters<typeof updateCompetition<true>>[0]
 type DeleteCompetitionOptions = Parameters<typeof deleteCompetition<true>>[0]
 type UpdateOrganizersOptions = Parameters<typeof updateCompetitionOrganizers<true>>[0]
-
-const runRtk = async <T>(request: () => Promise<T>): Promise<{ data: T } | { error: FetchBaseQueryError }> => {
-  try {
-    return { data: await request() }
-  } catch (failure) {
-    return { error: queryError(failure) }
-  }
-}
-
-export const competitionMutationsApi = authApi.injectEndpoints({
-  endpoints: (build) => ({
-    createCompetition: build.mutation<unknown, CreateCompetitionOptions>({
-      queryFn: (options) => runRtk(() => createCompetition(options)),
-      invalidatesTags: ["Competitions"],
-    }),
-    updateCompetition: build.mutation<unknown, UpdateCompetitionOptions>({
-      queryFn: (options) => runRtk(() => updateCompetition(options)),
-      invalidatesTags: ["Competitions", "CompetitionRanking"],
-    }),
-    deleteCompetition: build.mutation<unknown, DeleteCompetitionOptions>({
-      queryFn: (options) => runRtk(() => deleteCompetition(options)),
-      invalidatesTags: ["Competitions"],
-    }),
-    updateCompetitionOrganizers: build.mutation<unknown, UpdateOrganizersOptions>({
-      queryFn: (options) => runRtk(() => updateCompetitionOrganizers(options)),
-      invalidatesTags: ["Competitions"],
-    }),
-  }),
-})
-
-export const {
-  useCreateCompetitionMutation: useRtkCreateCompetitionMutation,
-  useUpdateCompetitionMutation: useRtkUpdateCompetitionMutation,
-  useDeleteCompetitionMutation: useRtkDeleteCompetitionMutation,
-  useUpdateCompetitionOrganizersMutation: useRtkUpdateCompetitionOrganizersMutation,
-} = competitionMutationsApi
 
 export const useCreateCompetitionMutation = () => {
   const queryClient = useQueryClient()

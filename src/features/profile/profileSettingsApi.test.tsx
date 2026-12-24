@@ -8,7 +8,6 @@ import { createQueryClient } from "@/app/queryClient"
 import { profileQueryKey } from "@/features/auth/sessionApi"
 
 import {
-  profileSettingsApi,
   useChooseProfilePictureMutation,
   useUpdateProfileMutation,
   useUploadProfilePictureMutation,
@@ -78,13 +77,5 @@ describe("profile settings TanStack mutations", () => {
     expect(invalidate).toHaveBeenCalledTimes(2)
     expect(invalidate).toHaveBeenNthCalledWith(1, { queryKey: profileQueryKey })
     expect(invalidate).toHaveBeenNthCalledWith(2, { queryKey: profileQueryKey })
-  })
-})
-
-describe("RTK profile settings endpoints during migration", () => {
-  it("keeps the parallel RTK Query mutation endpoints registered", () => {
-    expect(profileSettingsApi.endpoints.updateProfile).toBeDefined()
-    expect(profileSettingsApi.endpoints.uploadProfilePicture).toBeDefined()
-    expect(profileSettingsApi.endpoints.chooseProfilePicture).toBeDefined()
   })
 })

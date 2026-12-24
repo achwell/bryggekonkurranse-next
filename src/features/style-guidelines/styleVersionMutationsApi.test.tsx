@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { updateStyleGuidelineVersion } from "@/api/client"
 import { createQueryClient } from "@/app/queryClient"
 
-import { styleVersionMutationsApi, useSaveStyleVersionMutation } from "./styleVersionMutationsApi"
+import { useSaveStyleVersionMutation } from "./styleVersionMutationsApi"
 
 vi.mock("@/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/client")>()
@@ -36,7 +36,7 @@ describe("style version TanStack mutation", () => {
       .mockResolvedValue({} as never),
   )
 
-  it("saves version contents with the snapshot ETag and keeps RTK parallel", async () => {
+  it("saves version contents with the snapshot ETag", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useSaveStyleVersionMutation(), { wrapper })
     const snapshot = {
@@ -55,6 +55,5 @@ describe("style version TanStack mutation", () => {
         throwOnError: true,
       }),
     )
-    expect(styleVersionMutationsApi.endpoints.saveStyleVersion).toBeDefined()
   })
 })

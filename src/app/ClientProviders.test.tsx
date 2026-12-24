@@ -1,8 +1,6 @@
-import { configureStore } from "@reduxjs/toolkit"
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { useEffect } from "react"
-import { useStore } from "react-redux"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { ClientProviders } from "@/app/ClientProviders"
@@ -10,29 +8,16 @@ import { createQueryClient } from "@/app/queryClient"
 
 afterEach(cleanup)
 
-const createStore = () => configureStore({ reducer: { app: (state = { ready: true }) => state } })
-
 describe("ClientProviders", () => {
-  it("makes TanStack Query and the existing Redux store available to children", async () => {
-    const store = createStore()
-
+  it("makes TanStack Query available to children", async () => {
     const Probe = () => {
-      const activeStore = useStore()
       const query = useQuery({ queryKey: ["provider-test"], queryFn: async () => "query-ready" })
-      return (
-        <output>
-          {activeStore === store ? "redux-ready" : "redux-missing"}:{query.data ?? "loading"}
-        </output>
-      )
+      return <output>{query.data ?? "loading"}</output>
     }
 
-    render(
-      <ClientProviders store={store}>
-        <Probe />
-      </ClientProviders>,
-    )
+    render(<ClientProviders><Probe /></ClientProviders>)
 
-    expect(await screen.findByText("redux-ready:query-ready")).toBeTruthy()
+    expect(await screen.findByText("query-ready")).toBeTruthy()
   })
 
   it("keeps a stable, isolated QueryClient for each provider tree", async () => {
@@ -47,16 +32,14 @@ describe("ClientProviders", () => {
       return null
     }
 
-    const firstStore = createStore()
-    const secondStore = createStore()
     const firstCapture = captureClient("first")
     const secondCapture = captureClient("second")
     const view = render(
       <>
-        <ClientProviders store={firstStore}>
+        <ClientProviders>
           <ClientProbe onClient={firstCapture} />
         </ClientProviders>
-        <ClientProviders store={secondStore}>
+        <ClientProviders>
           <ClientProbe onClient={secondCapture} />
         </ClientProviders>
       </>,
@@ -70,10 +53,10 @@ describe("ClientProviders", () => {
 
     view.rerender(
       <>
-        <ClientProviders store={firstStore}>
+        <ClientProviders>
           <ClientProbe onClient={firstCapture} />
         </ClientProviders>
-        <ClientProviders store={secondStore}>
+        <ClientProviders>
           <ClientProbe onClient={secondCapture} />
         </ClientProviders>
       </>,
@@ -83,7 +66,7 @@ describe("ClientProviders", () => {
 })
 
 describe("createQueryClient", () => {
-  it("uses defaults that preserve RTK Query's current fetch behavior", () => {
+  it("uses the app's explicit query and mutation defaults", () => {
     const client = createQueryClient()
 
     expect(client.getDefaultOptions()).toMatchObject({

@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import { isSessionError } from "@/features/auth/sessionErrors"
@@ -14,7 +13,7 @@ import {
   useSetAdminJudgeActiveMutation,
   useSetAdminUserLockedMutation,
 } from "./adminUserMutationsApi"
-import { invalidateAdminUsers, invalidateAdminUsersQueries, useAdminUsersPageQuery } from "./adminUsersApi"
+import { invalidateAdminUsersQueries, useAdminUsersPageQuery } from "./adminUsersApi"
 import { UserEditor } from "./UserEditor"
 import { UserTable } from "./UserTable"
 
@@ -40,7 +39,6 @@ export const AdminUsers = ({
   const userLockedMutation = useSetAdminUserLockedMutation()
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const dispatch = useDispatch()
   const [notice, setNotice] = useState("")
   const [deleteError, setDeleteError] = useState("")
   const [deleting, setDeleting] = useState(false)
@@ -84,7 +82,6 @@ export const AdminUsers = ({
     if (view.kind === "edit" && view.user.id === currentUserId) {
       void refreshSession().catch(() => {})
     }
-    dispatch(invalidateAdminUsers())
     void invalidateAdminUsersQueries(queryClient)
     close()
   }

@@ -8,7 +8,6 @@ import { createQueryClient } from "@/app/queryClient"
 import { resultsQueryKeys } from "@/features/results/resultsApi"
 
 import {
-  competitionMutationsApi,
   useCreateCompetitionMutation,
   useDeleteCompetitionMutation,
   useUpdateCompetitionMutation,
@@ -103,14 +102,5 @@ describe("competition TanStack mutations", () => {
     expect(deleteCompetition).toHaveBeenCalledWith(deleteOptions)
     expect(invalidate).toHaveBeenNthCalledWith(1, { queryKey: competitionQueryKeys.all })
     expect(invalidate).toHaveBeenNthCalledWith(2, { queryKey: competitionQueryKeys.all })
-  })
-})
-
-describe("RTK competition mutations during migration", () => {
-  it("keeps parallel RTK Query mutation endpoints registered", () => {
-    expect(competitionMutationsApi.endpoints.createCompetition).toBeDefined()
-    expect(competitionMutationsApi.endpoints.updateCompetition).toBeDefined()
-    expect(competitionMutationsApi.endpoints.deleteCompetition).toBeDefined()
-    expect(competitionMutationsApi.endpoints.updateCompetitionOrganizers).toBeDefined()
   })
 })

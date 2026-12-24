@@ -9,7 +9,6 @@ import { createQueryClient } from "@/app/queryClient"
 
 import {
   invalidateResultQueries,
-  resultsApi,
   resultsQueryKeys,
   useCompetitionResultsPageQuery,
   useCompetitionResultsPreviewQuery,
@@ -42,7 +41,7 @@ describe("results TanStack queries", () => {
     vi.mocked(publishCompetitionResults).mockReset()
   })
 
-  it("publishes results through TanStack and keeps the RTK mutation available", async () => {
+  it("publishes results through TanStack", async () => {
     vi.mocked(publishCompetitionResults).mockResolvedValue(undefined as never)
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => usePublishCompetitionResultsMutation(), { wrapper })
@@ -51,7 +50,6 @@ describe("results TanStack queries", () => {
     await result.current.mutateAsync(options)
 
     expect(publishCompetitionResults).toHaveBeenCalledWith(options)
-    expect(resultsApi.endpoints.publishCompetitionResults).toBeDefined()
   })
 
   it("loads published results and an enabled preview with competition scoped keys", async () => {
@@ -144,14 +142,5 @@ describe("results TanStack queries", () => {
 
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(previewCompetitionResults).toHaveBeenCalledTimes(2))
-  })
-})
-
-describe("RTK result endpoints during migration", () => {
-  it("keeps all existing RTK Query endpoints registered", () => {
-    expect(resultsApi.endpoints.competitionResults).toBeDefined()
-    expect(resultsApi.endpoints.competitionResultsPreview).toBeDefined()
-    expect(resultsApi.endpoints.competitionResultsPage).toBeDefined()
-    expect(resultsApi.endpoints.competitionRoundResultsPage).toBeDefined()
   })
 })

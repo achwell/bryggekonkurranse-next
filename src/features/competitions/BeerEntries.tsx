@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
@@ -20,7 +19,6 @@ import {
   useDeleteBeerEntryMutation,
   useUpdateBeerEntryMutation,
 } from "./beerEntryMutationsApi"
-import { invalidateEntryChange } from "./competitionChanges"
 import { EntryMeasurementsDetails, EntryStyleFieldsDetails } from "./EntrySubmittedDetails"
 
 type Editor = { kind: "create" } | { kind: "edit" | "delete"; entry: BeerEntryDetails }
@@ -32,7 +30,6 @@ export const BeerEntries = ({
   competition: CompetitionDetails
   refreshSession: () => Promise<void>
 }) => {
-  const dispatch = useDispatch()
   const createEntryMutation = useCreateBeerEntryMutation()
   const updateEntryMutation = useUpdateBeerEntryMutation()
   const deleteEntryMutation = useDeleteBeerEntryMutation()
@@ -62,7 +59,6 @@ export const BeerEntries = ({
       }
       throw failure
     }
-    dispatch(invalidateEntryChange(competitionId))
     setNotice(message)
   }
 

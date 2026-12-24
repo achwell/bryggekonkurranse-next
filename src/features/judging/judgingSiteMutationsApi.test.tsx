@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { updateJudgingSite } from "@/api/client"
 import { createQueryClient } from "@/app/queryClient"
 
-import { judgingSiteMutationsApi, useUpdateJudgingSiteMutation } from "./judgingSiteMutationsApi"
+import { useUpdateJudgingSiteMutation } from "./judgingSiteMutationsApi"
 
 vi.mock("@/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/client")>()
@@ -34,7 +34,7 @@ describe("judging site TanStack mutation", () => {
       .mockResolvedValue({} as never),
   )
 
-  it("updates a site and preserves its RTK Query endpoint", async () => {
+  it("updates a site through the TanStack mutation", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useUpdateJudgingSiteMutation(), { wrapper })
     const options = {
@@ -46,6 +46,5 @@ describe("judging site TanStack mutation", () => {
     await result.current.mutateAsync(options)
 
     expect(updateJudgingSite).toHaveBeenCalledWith(options)
-    expect(judgingSiteMutationsApi.endpoints.updateJudgingSite).toBeDefined()
   })
 })

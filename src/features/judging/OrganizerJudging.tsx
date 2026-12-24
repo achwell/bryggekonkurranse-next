@@ -1,12 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import clsx from "clsx"
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
 import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
-import { invalidateCompetitionQueries } from "@/features/competitions/competitionsApi"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
@@ -14,7 +12,7 @@ import { inputBox, InputError } from "@/shared/forms/EditDialog"
 import { LoadError } from "@/shared/LoadError"
 import type { CompetitionDetails, CompetitionStyleVersion } from "@/types"
 
-import { invalidateJudgingQueries, useJudgingWorkspaceQuery } from "./judgingApi"
+import { useJudgingWorkspaceQuery } from "./judgingApi"
 import { JudgingStyle, sampleCode, siteLabel } from "./JudgingDetails"
 import { JudgingRounds } from "./JudgingRounds"
 import { judgeDisplayName } from "./judgingWorkspace"
@@ -32,7 +30,6 @@ export const OrganizerJudging = ({
   competition: CompetitionDetails
   refreshSession: () => Promise<void>
 }) => {
-  const dispatch = useDispatch()
   const queryClient = useQueryClient()
   const query = useJudgingWorkspaceQuery(competitionId)
   const [editor, setEditor] = useState<OrganizerEditorState>()
@@ -59,9 +56,7 @@ export const OrganizerJudging = ({
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, changes))
-    void invalidateJudgingQueries(queryClient, competitionId)
-    void invalidateCompetitionQueries(queryClient)
+    await invalidateJudgingChange(queryClient, competitionId, changes)
     setNotice(message)
   }
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { createQueryClient } from "@/app/queryClient"
 
-import { postalCodeApi, postalCodeQueryKey, usePostalCodeLookupQuery } from "./postalCodeApi"
+import { postalCodeQueryKey, usePostalCodeLookupQuery } from "./postalCodeApi"
 
 afterEach(() => {
   cleanup()
@@ -52,11 +52,5 @@ describe("postal code TanStack query", () => {
     const mismatched = renderHook(() => usePostalCodeLookupQuery("0123"), { wrapper })
     await waitFor(() => expect(mismatched.result.current.data).toBeNull())
     expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe("RTK postal code endpoint during migration", () => {
-  it("keeps the parallel RTK Query endpoint registered", () => {
-    expect(postalCodeApi.endpoints.postalCodeCity).toBeDefined()
   })
 })

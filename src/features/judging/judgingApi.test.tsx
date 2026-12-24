@@ -9,7 +9,6 @@ import { createQueryClient } from "@/app/queryClient"
 
 import {
   invalidateJudgingQueries,
-  judgingApi,
   judgingQueryKeys,
   useJudgeAssignmentsPageQuery,
   useJudgeAssignmentsQuery,
@@ -101,13 +100,5 @@ describe("judging TanStack queries", () => {
 
     await waitFor(() => expect(getJudgingWorkspace).toHaveBeenCalledTimes(2))
     expect(judgingQueryKeys.competition("competition-1")).toEqual(["judging", "competition-1"])
-  })
-})
-
-describe("RTK judging endpoints during migration", () => {
-  it("keeps the existing RTK Query endpoints registered", () => {
-    expect(judgingApi.endpoints.judgingWorkspace).toBeDefined()
-    expect(judgingApi.endpoints.judgeAssignments).toBeDefined()
-    expect(judgingApi.endpoints.judgeAssignmentsPage).toBeDefined()
   })
 })

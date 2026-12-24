@@ -20,7 +20,6 @@ import type { StyleGuidelineDetails, StyleGuidelineSummary, StyleVersionDetails 
 
 import {
   styleGuidelineKeys,
-  styleGuidelinesApi,
   useCreateStyleGuidelineMutation,
   useCreateStyleGuidelineVersionMutation,
   useDeleteStyleGuidelineMutation,
@@ -175,23 +174,6 @@ describe("style guideline TanStack queries", () => {
     await waitFor(() => expect(listStyleGuidelines).toHaveBeenCalledTimes(2))
   })
 })
-
-describe("RTK style guideline endpoints during migration", () => {
-  it("keeps the existing RTK Query endpoints registered", () => {
-    expect(styleGuidelinesApi.endpoints.styleGuidelines).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.styleGuideline).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.styleGuidelineOptions).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.styleVersion).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.setDefaultStyleVersion).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.createStyleGuideline).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.updateStyleGuideline).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.deleteStyleGuideline).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.setDefaultStyleGuideline).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.createStyleGuidelineVersion).toBeDefined()
-    expect(styleGuidelinesApi.endpoints.deleteStyleGuidelineVersion).toBeDefined()
-  })
-})
-
 describe("style guideline TanStack mutations", () => {
   it("creates, edits, deletes, and selects the default collection", async () => {
     vi.mocked(createStyleGuideline).mockResolvedValue({ data: { id: "guideline-2" } } as never)

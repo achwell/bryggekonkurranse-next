@@ -1,10 +1,8 @@
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import type { JudgeReviewWrite } from "@/api/generated/types.gen"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
-import { invalidateJudgingChange } from "@/features/competitions/competitionChanges"
 import { t } from "@/i18n/messages"
 import { secondaryButton } from "@/shared/buttonStyles"
 import { DisqualificationNotice } from "@/shared/DisqualificationNotice"
@@ -27,7 +25,6 @@ type JudgeAssignmentsProps = {
 }
 
 export const JudgeAssignments = ({ competitionId, competitionName, refreshSession }: JudgeAssignmentsProps) => {
-  const dispatch = useDispatch()
   const saveReviewMutation = useSaveJudgeReviewMutation()
   const disqualifyMutation = useDisqualifyAssignedEntryMutation()
   const [page, setPage] = useState(0)
@@ -53,7 +50,6 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, { ranking: true }))
     setNotice(t("reviewSaved"))
   }
 
@@ -73,7 +69,6 @@ export const JudgeAssignments = ({ competitionId, competitionName, refreshSessio
       }
       throw failure
     }
-    dispatch(invalidateJudgingChange(competitionId, { entries: true, ranking: true }))
     setNotice(t("entryDisqualified"))
   }
 

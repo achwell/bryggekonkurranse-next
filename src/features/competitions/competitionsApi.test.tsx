@@ -15,7 +15,6 @@ import {
   useCompetitionsPageQuery,
   useCompetitionsQuery,
   useJudgeAssignmentCompetitionIdsQuery,
-  competitionsApi,
 } from "./competitionsApi"
 
 vi.mock("@/api/client", async (importOriginal) => {
@@ -138,15 +137,5 @@ describe("competition TanStack queries", () => {
 
     await waitFor(() => expect(listCompetitions).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(get).toHaveBeenCalledTimes(4))
-  })
-})
-
-describe("RTK competition endpoints during migration", () => {
-  it("keeps the existing RTK Query endpoints registered", () => {
-    expect(competitionsApi.endpoints.competitions).toBeDefined()
-    expect(competitionsApi.endpoints.competitionsPage).toBeDefined()
-    expect(competitionsApi.endpoints.competitionById).toBeDefined()
-    expect(competitionsApi.endpoints.competitionOrganizers).toBeDefined()
-    expect(competitionsApi.endpoints.judgeAssignmentCompetitionIds).toBeDefined()
   })
 })

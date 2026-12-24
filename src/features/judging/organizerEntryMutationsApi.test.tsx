@@ -7,7 +7,6 @@ import { disqualifyEntry, reinstateEntry, removeJudgeAssignment } from "@/api/cl
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  organizerEntryMutationsApi,
   useDisqualifyEntryMutation,
   useReinstateEntryMutation,
   useRemoveJudgeAssignmentMutation,
@@ -67,7 +66,7 @@ describe("organizer judging entry TanStack mutations", () => {
     expect(reinstateEntry).toHaveBeenCalledWith(reinstateOptions)
   })
 
-  it("removes an assignment and retains the RTK endpoints", async () => {
+  it("removes an assignment through the TanStack mutation", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useRemoveJudgeAssignmentMutation(), { wrapper })
     const options = {
@@ -78,8 +77,5 @@ describe("organizer judging entry TanStack mutations", () => {
     await result.current.mutateAsync(options)
 
     expect(removeJudgeAssignment).toHaveBeenCalledWith(options)
-    expect(organizerEntryMutationsApi.endpoints.disqualifyEntry).toBeDefined()
-    expect(organizerEntryMutationsApi.endpoints.reinstateEntry).toBeDefined()
-    expect(organizerEntryMutationsApi.endpoints.removeJudgeAssignment).toBeDefined()
   })
 })

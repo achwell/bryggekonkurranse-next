@@ -9,7 +9,6 @@ import { judgingQueryKeys } from "@/features/judging/judgingApi"
 
 import { beerEntryQueryKeys } from "./beerEntriesApi"
 import {
-  beerEntryMutationsApi,
   useCreateBeerEntryMutation,
   useDeleteBeerEntryMutation,
   useUpdateBeerEntryMutation,
@@ -81,13 +80,5 @@ describe("beer entry TanStack mutations", () => {
     expect(updateBeerEntry).toHaveBeenCalledWith(updateOptions)
     expect(deleteBeerEntry).toHaveBeenCalledWith(deleteOptions)
     expect(invalidate).toHaveBeenCalledTimes(6)
-  })
-})
-
-describe("RTK beer entry mutations during migration", () => {
-  it("keeps parallel RTK Query mutation endpoints registered", () => {
-    expect(beerEntryMutationsApi.endpoints.createBeerEntry).toBeDefined()
-    expect(beerEntryMutationsApi.endpoints.updateBeerEntry).toBeDefined()
-    expect(beerEntryMutationsApi.endpoints.deleteBeerEntry).toBeDefined()
   })
 })

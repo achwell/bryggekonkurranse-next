@@ -7,7 +7,6 @@ import { closeJudgingRound, createJudgingRound, deleteJudgingRound } from "@/api
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  judgingRoundMutationsApi,
   useCloseJudgingRoundMutation,
   useCreateJudgingRoundMutation,
   useDeleteJudgingRoundMutation,
@@ -67,7 +66,7 @@ describe("judging round TanStack mutations", () => {
     expect(closeJudgingRound).toHaveBeenCalledWith(closeOptions)
   })
 
-  it("deletes a round and keeps all parallel RTK endpoints registered", async () => {
+  it("deletes a round through the TanStack mutation", async () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(() => useDeleteJudgingRoundMutation(), { wrapper })
     const options = { path: { competitionId: "competition-1", roundId: "round-1" }, throwOnError: true } as never
@@ -75,8 +74,5 @@ describe("judging round TanStack mutations", () => {
     await result.current.mutateAsync(options)
 
     expect(deleteJudgingRound).toHaveBeenCalledWith(options)
-    expect(judgingRoundMutationsApi.endpoints.createJudgingRound).toBeDefined()
-    expect(judgingRoundMutationsApi.endpoints.closeJudgingRound).toBeDefined()
-    expect(judgingRoundMutationsApi.endpoints.deleteJudgingRound).toBeDefined()
   })
 })

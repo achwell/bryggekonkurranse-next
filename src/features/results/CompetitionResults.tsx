@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import clsx from "clsx"
 import { useState } from "react"
-import { useDispatch } from "react-redux"
 
 import { ApiRequestError } from "@/api/client"
 import { refreshSessionOnError } from "@/features/auth/sessionErrors"
@@ -15,7 +14,7 @@ import { ServerPagination } from "@/shared/tables/ServerPagination"
 
 import { flightResults } from "./flightResults"
 import { FlightResultsList } from "./FlightResultsList"
-import { invalidateRanking, invalidateResultQueries } from "./resultsApi"
+import { invalidateResultQueries } from "./resultsApi"
 import {
   useCompetitionResultsPageQuery,
   useCompetitionResultsPreviewQuery,
@@ -43,7 +42,6 @@ export const CompetitionResults = ({
   refreshSession,
 }: CompetitionResultsProps) => {
   const queryClient = useQueryClient()
-  const dispatch = useDispatch()
   const publishMutation = usePublishCompetitionResultsMutation()
   const published = useCompetitionResultsQuery(competitionId)
   const preview = useCompetitionResultsPreviewQuery(competitionId, canPublish)
@@ -82,7 +80,6 @@ export const CompetitionResults = ({
       }
       throw error_
     }
-    dispatch(invalidateRanking(competitionId))
     await Promise.all([
       invalidateResultQueries(queryClient, competitionId),
       published.refetch(),

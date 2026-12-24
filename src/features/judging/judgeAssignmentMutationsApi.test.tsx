@@ -9,7 +9,6 @@ import { competitionQueryKeys } from "@/features/competitions/competitionsApi"
 import { resultsQueryKeys } from "@/features/results/resultsApi"
 
 import {
-  judgeAssignmentMutationsApi,
   useDisqualifyAssignedEntryMutation,
   useSaveJudgeReviewMutation,
 } from "./judgeAssignmentMutationsApi"
@@ -61,7 +60,7 @@ describe("judge assignment TanStack mutations", () => {
     expect(invalidate).toHaveBeenNthCalledWith(3, { queryKey: resultsQueryKeys.competition("competition-1") })
   })
 
-  it("disqualifies an assigned entry and keeps parallel RTK endpoints registered", async () => {
+  it("disqualifies an assigned entry", async () => {
     const { queryClient, wrapper } = createWrapper()
     const invalidate = vi.spyOn(queryClient, "invalidateQueries")
     const { result } = renderHook(() => useDisqualifyAssignedEntryMutation(), { wrapper })
@@ -75,7 +74,5 @@ describe("judge assignment TanStack mutations", () => {
 
     expect(disqualifyAssignedEntry).toHaveBeenCalledWith(options)
     expect(invalidate).toHaveBeenCalledTimes(3)
-    expect(judgeAssignmentMutationsApi.endpoints.saveJudgeReview).toBeDefined()
-    expect(judgeAssignmentMutationsApi.endpoints.disqualifyAssignedEntry).toBeDefined()
   })
 })

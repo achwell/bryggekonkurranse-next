@@ -13,7 +13,6 @@ import {
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  organizationsApi,
   organizationsQueryKey,
   useCreateOrganizationMutation,
   useDeleteOrganizationMutation,
@@ -77,17 +76,6 @@ describe("organization TanStack query", () => {
     await waitFor(() => expect(listOrganizations).toHaveBeenCalledTimes(2))
   })
 })
-
-describe("RTK organization endpoint during migration", () => {
-  it("keeps organization reads and mutations registered in RTK Query", () => {
-    expect(organizationsApi.endpoints.organizations).toBeDefined()
-    expect(organizationsApi.endpoints.createOrganization).toBeDefined()
-    expect(organizationsApi.endpoints.updateOrganization).toBeDefined()
-    expect(organizationsApi.endpoints.setOrganizationLocked).toBeDefined()
-    expect(organizationsApi.endpoints.deleteOrganization).toBeDefined()
-  })
-})
-
 describe("organization TanStack mutations", () => {
   beforeEach(() => {
     vi.mocked(createOrganization)

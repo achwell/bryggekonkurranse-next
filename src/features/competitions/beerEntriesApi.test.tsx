@@ -8,7 +8,6 @@ import { client } from "@/api/generated/client.gen"
 import { createQueryClient } from "@/app/queryClient"
 
 import {
-  beerEntriesApi,
   beerEntryQueryKeys,
   invalidateBeerEntryQueries,
   useBeerEntriesPageQuery,
@@ -111,14 +110,5 @@ describe("beer entry TanStack queries", () => {
 
     await waitFor(() => expect(listBeerEntries).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
-  })
-})
-
-describe("RTK beer entry endpoints during migration", () => {
-  it("keeps the existing RTK Query endpoints registered", () => {
-    expect(beerEntriesApi.endpoints.beerEntries).toBeDefined()
-    expect(beerEntriesApi.endpoints.beerEntriesPage).toBeDefined()
-    expect(beerEntriesApi.endpoints.entryStyles).toBeDefined()
-    expect(beerEntriesApi.endpoints.entryStyleFields).toBeDefined()
   })
 })
