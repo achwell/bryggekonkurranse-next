@@ -1,0 +1,72 @@
+name: Next.js release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Build standalone server
+        run: npm run build
+
+      - name: Package release
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          npm version "$version" --no-git-tag-version
+          mkdir -p dist/release/.next
+          cp -a .next/standalone/. dist/release/
+          cp -a .next/static dist/release/.next/static
+          cp -a public dist/release/public
+          printf '%s\n' "$version" > dist/release/RELEASE_VERSION
+          tar -C dist/release -czf "bryggekonkurranse-next-${version}.tar.gz" .
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          release_flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" \
+            "bryggekonkurranse-next-${version}.tar.gz" \
+            --title "Bryggekonkurranse Next.js ${version}" \
+            --generate-notes \
+            --verify-tag \
+            "${release_flags[@]}"
