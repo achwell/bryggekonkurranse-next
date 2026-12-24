@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src vitest.config.ts",
+    "jobs:reset-demo-data": "node scripts/reset-demo-data.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

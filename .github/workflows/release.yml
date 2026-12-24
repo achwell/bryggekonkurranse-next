@@ -81,6 +81,8 @@ jobs:
           cp -a .next/standalone/. dist/release/
           cp -a .next/static dist/release/.next/static
           cp -a public dist/release/public
+          cp -a scripts dist/release/scripts
+          cp -a resources dist/release/resources
           printf '%s\n' "$version" > dist/release/RELEASE_VERSION
           tar -C dist/release -czf "bryggekonkurranse-next-${version}.tar.gz" .
 
