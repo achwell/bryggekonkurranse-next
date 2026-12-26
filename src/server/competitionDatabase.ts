@@ -491,7 +491,6 @@ export const setCompetitionEntryDisqualified = async (actorId: string, competiti
       `UPDATE competition_result_rows rr JOIN competition_result_publications rp ON rp.id=rr.publication_id
        SET rr.disqualified=? WHERE rp.competition_id=? AND rr.entry_id=?`, [comment !== null, competitionId, entryId],
     )
-    await syncCompetitionJudgingSites(connection, competitionId)
     await connection.commit()
     return "updated" as const
   } catch (error) {
