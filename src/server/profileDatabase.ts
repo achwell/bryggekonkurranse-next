@@ -204,15 +204,17 @@ export const updateCurrentProfile = async (userId: string, body: ProfileFieldsRe
     )
     if (judges.length > 0) {
       if (
-        submittedQualifications.length === 0 || new Set(submittedQualifications).size !== submittedQualifications.length ||
+        (submittedQualifications.length > 0 && new Set(submittedQualifications).size !== submittedQualifications.length) ||
         (submittedQualifications.includes("NOT_CERTIFIED") && submittedQualifications.length > 1)
       ) {
         await connection.rollback()
         return 400
       }
-      await connection.query("DELETE FROM user_judge_qualifications WHERE user_id = ?", [userId])
-      for (const qualification of submittedQualifications) {
-        await connection.query("INSERT INTO user_judge_qualifications (user_id, qualification) VALUES (?, ?)", [userId, qualification])
+      if (submittedQualifications.length > 0) {
+        await connection.query("DELETE FROM user_judge_qualifications WHERE user_id = ?", [userId])
+        for (const qualification of submittedQualifications) {
+          await connection.query("INSERT INTO user_judge_qualifications (user_id, qualification) VALUES (?, ?)", [userId, qualification])
+        }
       }
     }
 
