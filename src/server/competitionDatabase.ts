@@ -2421,6 +2421,7 @@ export const listMyJudgeAssignmentCompetitionIds = async (actorId: string) => {
 }
 
 const requestedStageSettings = (write: CompetitionWrite, fallback?: ReturnType<typeof stageDetails>) => {
+  if (write.judgingStages !== undefined && write.judgingStages.length === 0) return undefined
   let stages = write.judgingStages?.length ? write.judgingStages : fallback?.judgingStages ?? allStages
   if (new Set(stages).size !== stages.length || stages.some((stage, i) => allStages.indexOf(stage) <= (i === 0 ? -1 : allStages.indexOf(stages[i - 1])))) return undefined
   return {
@@ -2482,6 +2483,7 @@ const sourceSelection = async (
 }
 
 export const createCompetition = async (actorId: string, write: CompetitionWrite) => {
+  if (write.judgingStages !== undefined && write.judgingStages.length === 0) return "invalid" as const
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
