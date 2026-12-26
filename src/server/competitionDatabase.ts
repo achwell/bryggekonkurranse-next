@@ -310,7 +310,7 @@ export const createCompetitionJudgingRound = async (actorId: string, competition
       `SELECT s.id, s.version_id AS versionId, s.category_number AS categoryNumber, s.name
        FROM judging_sites s WHERE s.id=? AND s.competition_id=?
          AND EXISTS(SELECT 1 FROM beer_entries e JOIN beer_styles st ON st.id=e.style_id JOIN style_categories c ON c.id=st.category_id
-           WHERE e.competition_id=s.competition_id AND e.style_version_id=s.version_id AND c.category_number=s.category_number AND e.disqualification_comment IS NULL)
+           WHERE e.competition_id=s.competition_id AND e.style_version_id=s.version_id AND c.category_number=s.category_number)
       LIMIT 1 FOR UPDATE`, [siteId, competitionId],
     )
     const site = sites[0]
