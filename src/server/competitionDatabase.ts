@@ -1008,7 +1008,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
-    if (!master && bool(competition.locked)) return "not-found" as const
+    if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
         "SELECT user_id AS id FROM organization_memberships WHERE user_id=? AND organization_id=? LIMIT 1", [actorId, competition.organizationId],
@@ -1819,7 +1819,7 @@ export const getPublishedCompetitionResultsPage = async (
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
-    if (!master && bool(competition.locked)) return "not-found" as const
+    if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
         "SELECT user_id AS id FROM organization_memberships WHERE user_id=? AND organization_id=? LIMIT 1", [actorId, competition.organizationId],
@@ -1893,7 +1893,7 @@ export const getPublishedRoundResultsPage = async (
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
-    if (!master && bool(competition.locked)) return "not-found" as const
+    if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
         "SELECT user_id AS id FROM organization_memberships WHERE user_id=? AND organization_id=? LIMIT 1", [actorId, competition.organizationId],
@@ -2187,7 +2187,7 @@ export const getCompetitionDetails = async (actorId: string, competitionId: stri
     const competition = competitions[0]
     if (!competition) return "not-found" as const
     const master = await actorIsMaster(connection, actorId)
-    if (!master && competition.organizationId && bool(competition.organizationLocked)) return "not-found" as const
+    if (competition.organizationId && bool(competition.organizationLocked)) return "not-found" as const
     if (!master && !bool(competition.openToAllBrewers)) {
       const memberships = await connection.query<Array<{ id: string }>>(
         "SELECT user_id AS id FROM organization_memberships WHERE user_id=? AND organization_id=? LIMIT 1",
