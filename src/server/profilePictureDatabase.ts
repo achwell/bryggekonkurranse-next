@@ -2,7 +2,7 @@ import "server-only"
 
 import sharp from "sharp"
 
-import { databasePool } from "@/server/authDatabase"
+import { databasePool, isSessionAccountAuthorized } from "@/server/authDatabase"
 
 const maxFileBytes = 2 * 1024 * 1024
 const maxPixels = 16_000_000
@@ -19,7 +19,6 @@ export const normalizePicture = async (file: File): Promise<{ status: PictureUpl
     if (metadata.format !== "png" && metadata.format !== "jpeg") return { status: "unsupported" }
     if (!metadata.width || !metadata.height || metadata.width * metadata.height > maxPixels) return { status: "invalid" }
     const content = await image
-      .rotate()
       .resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: true })
       .png()
       .toBuffer()
@@ -30,6 +29,7 @@ export const normalizePicture = async (file: File): Promise<{ status: PictureUpl
 }
 
 export const uploadProfilePicture = async (userId: string, content: Buffer): Promise<boolean> => {
+  if (!await isSessionAccountAuthorized(userId)) return false
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
@@ -58,6 +58,7 @@ export const uploadProfilePicture = async (userId: string, content: Buffer): Pro
 }
 
 export const chooseProfilePicture = async (userId: string, source: "CUSTOM" | "NONE"): Promise<"ok" | "unauthorized" | "missing"> => {
+  if (!await isSessionAccountAuthorized(userId)) return "unauthorized"
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
@@ -90,7 +91,8 @@ export const chooseProfilePicture = async (userId: string, source: "CUSTOM" | "N
   }
 }
 
-export const getSelectedProfilePicture = async (userId: string): Promise<Buffer | undefined> => {
+export const getSelectedProfilePicture = async (userId: string): Promise<Buffer | undefined | "unauthorized"> => {
+  if (!await isSessionAccountAuthorized(userId)) return "unauthorized"
   const rows = await databasePool().query<Array<{ content: Buffer }>>(
     `SELECT pp.content FROM profile_pictures pp JOIN app_users u ON u.id = pp.user_id
      WHERE pp.user_id = ? AND u.profile_picture_source = 'CUSTOM' AND u.locked = FALSE LIMIT 1`,

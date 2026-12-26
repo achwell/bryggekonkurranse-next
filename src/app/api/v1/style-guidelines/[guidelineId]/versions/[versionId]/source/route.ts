@@ -35,7 +35,7 @@ export async function PUT(request: NextRequest, context: Context) {
     if (inspected === "unsupported") return new Response(null, { status: 415, headers: noStore })
     if (inspected === "invalid") return new Response(null, { status: 415, headers: noStore })
     const result = await attachOriginalStyleSource(guidelineId, versionId, inspected.version, inspected.positionalCodes)
-    return new Response(null, { status: result === "uploaded" ? 204 : result === "conflict" ? 409 : result === "unmatched" ? 422 : 404, headers: noStore })
+    return new Response(null, { status: result === "uploaded" ? 204 : result === "conflict" ? 409 : result === "unmatched" ? 422 : result === "invalid" ? 400 : 404, headers: noStore })
   } catch (error) {
     console.error("Next.js style source upload failed", error)
     return new Response(null, { status: 503, headers: noStore })

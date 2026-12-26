@@ -2,7 +2,7 @@ import "server-only"
 
 import type { JudgeQualification, OrganizationRole, Profile, ProfileFields, ProfileFieldsRequest, Role } from "@/api/generated/types.gen"
 
-import { databasePool } from "@/server/authDatabase"
+import { databasePool, isSessionAccountAuthorized } from "@/server/authDatabase"
 
 const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
 const qualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
@@ -61,6 +61,7 @@ const isComplete = (profile: ProfileFields) => {
 }
 
 export const getCurrentProfile = async (userId: string): Promise<Profile | undefined> => {
+  if (!await isSessionAccountAuthorized(userId)) return undefined
   const pool = databasePool()
   const rows = await pool.query<UserRow[]>(
     `SELECT u.id, u.display_name AS displayName, u.first_name, u.middle_name, u.last_name,
@@ -110,7 +111,14 @@ export const getCurrentProfile = async (userId: string): Promise<Profile | undef
     }
   }
 
-  const isJudge = memberships.some(({ role }) => role === "JUDGE")
+  // Spring derives judge status from all memberships. Locked organizations are
+  // hidden from non-master profiles, but their judge role still determines
+  // whether the user's qualifications are part of the profile.
+  const judgeMemberships = await pool.query<Array<{ found: number | boolean }>>(
+    "SELECT EXISTS(SELECT 1 FROM organization_memberships WHERE user_id = ? AND role = 'JUDGE') AS found",
+    [userId],
+  )
+  const isJudge = enabled(judgeMemberships[0]?.found ?? false)
   let judgeQualifications: JudgeQualification[] = []
   if (isJudge) {
     const qualificationRows = await pool.query<Array<{ qualification: JudgeQualification }>>(
@@ -155,6 +163,7 @@ const normalizeFields = (body: ProfileFieldsRequest) => ({
 })
 
 export const updateCurrentProfile = async (userId: string, body: ProfileFieldsRequest) => {
+  if (!await isSessionAccountAuthorized(userId)) return 401
   const fields = normalizeFields(body)
   if (
     !fields.first_name || fields.first_name.length > 100 || (fields.middle_name?.length ?? 0) > 100 ||

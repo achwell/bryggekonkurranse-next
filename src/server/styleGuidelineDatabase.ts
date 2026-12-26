@@ -3,12 +3,13 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 
 import type { BeverageType, StyleGuidelineDetails } from "@/api/generated/types.gen"
-import { databasePool } from "@/server/authDatabase"
+import { databasePool, isSessionAccountAuthorized } from "@/server/authDatabase"
 
 type Access = "ok" | "unauthorized" | "forbidden"
 const singletonId = "00000000-0000-0000-0000-000000000001"
 
 const authorized = async (actorId: string, write: boolean): Promise<Access> => {
+  if (!await isSessionAccountAuthorized(actorId)) return "unauthorized"
   const rows = await databasePool().query<Array<{ id: string; locked: number | boolean; master: number | boolean; admin: number | boolean }>>(
     `SELECT u.id, u.locked,
      EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
@@ -120,9 +121,16 @@ export const setDefaultStyleGuideline = async (id: string) => {
 export const deleteStyleGuideline = async (id: string) => {
   const connection = await databasePool().getConnection()
   try {
-    const result = await connection.query<{ affectedRows: number }>("DELETE FROM style_guidelines WHERE id=?", [id])
-    return result.affectedRows ? "deleted" as const : "not-found" as const
+    await connection.beginTransaction()
+    const guidelines = await connection.query<Array<{ id: string }>>(
+      "SELECT id FROM style_guidelines WHERE id=? LIMIT 1 FOR UPDATE", [id],
+    )
+    if (!guidelines.length) { await connection.rollback(); return "not-found" as const }
+    await connection.query("DELETE FROM style_guidelines WHERE id=?", [id])
+    await connection.commit()
+    return "deleted" as const
   } catch (error) {
+    await connection.rollback()
     if (["ER_ROW_IS_REFERENCED_2", "ER_NO_REFERENCED_ROW_2"].includes((error as { code?: string }).code ?? "")) return "conflict" as const
     throw error
   } finally { connection.release() }

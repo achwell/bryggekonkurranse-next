@@ -30,13 +30,16 @@ export const reviewStyleImport = (
   })) }
   const categoryKey = (category: { number: number; name: string }) => positionalCodes ? category.name.replace(/\s/gu, "") : String(category.number)
   const styleKey = (style: BeerStyleData) => positionalCodes ? style.name.replace(/\s/gu, "") : style.code
+  const storedCategoryKey = (category: { number: number; name: string }, hasImportSource: boolean) =>
+    hasImportSource && category.number === 35 && category.name === "APPENDIX B: LOCAL STYLES" ? "99" : categoryKey(category)
   const group = <T>(items: T[], key: (item: T) => string) => {
     const result = new Map<string, T[]>()
     for (const item of items) result.set(key(item), [...(result.get(key(item)) ?? []), item])
     return result
   }
-  const previousCategories = group(previous?.categories ?? [], categoryKey)
-  const baselineCategories = group(normalizeCategories(source?.stored.categories ?? []), categoryKey)
+  const hasImportSource = source?.imported != null
+  const previousCategories = group(previous?.categories ?? [], (category) => storedCategoryKey(category, hasImportSource))
+  const baselineCategories = group(normalizeCategories(source?.stored.categories ?? []), (category) => storedCategoryKey(category, hasImportSource))
   const importedCategories = group(normalizeCategories(source?.imported?.categories ?? []), categoryKey)
   const conflicts: StyleImportConflict[] = []
   const mergeText = (category: number, style: BeerStyleData, field: string, baseline: string | null | undefined,
@@ -104,9 +107,17 @@ export const reviewStyleImport = (
     const original = baselineCategories.get(key)?.length === 1 ? baselineCategories.get(key)?.[0] : undefined
     const lastImport = importedCategories.get(key)?.length === 1 ? importedCategories.get(key)?.[0] : undefined
     if (!old || incomingCategories.get(key)?.length !== 1) return category
-    const oldByKey = group(old.styles, styleKey)
-    const originalByKey = group(original?.styles ?? [], styleKey)
     const importByKey = group(lastImport?.styles ?? [], styleKey)
+    const importFileStylesByKey = importByKey
+    const storedStyleKey = (candidate: BeerStyleData) => {
+      if (!hasImportSource || positionalCodes) return styleKey(candidate)
+      const legacyCode = /^[MC](\d+)([A-Z])$/u.exec(candidate.code)
+      if (legacyCode?.[1] !== String(category.number)) return styleKey(candidate)
+      const importedMatches = importFileStylesByKey.get(legacyCode[2]) ?? []
+      return importedMatches.length === 1 && importedMatches[0].name === candidate.name ? legacyCode[2] : styleKey(candidate)
+    }
+    const oldByKey = group(old.styles, storedStyleKey)
+    const originalByKey = group(original?.styles ?? [], storedStyleKey)
     const incomingStyles = group(category.styles, styleKey)
     return { ...category, styles: category.styles.map((style) => {
       const styleMatchKey = styleKey(style)

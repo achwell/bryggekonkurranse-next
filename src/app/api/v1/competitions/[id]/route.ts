@@ -13,6 +13,7 @@ const compatibleUuid = z.string().regex(uuidPattern)
 const competitionWriteSchema = zCompetitionWrite.extend({
   organizationId: compatibleUuid.nullish(),
   copyFromCompetitionId: compatibleUuid.nullish(),
+  judgingStages: zCompetitionWrite.shape.judgingStages.refine((stages) => stages === undefined || stages.length > 0),
 })
 
 export async function GET(request: NextRequest, context: Context) {

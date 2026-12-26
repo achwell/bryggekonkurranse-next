@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, context: Context) {
   if (!uuid.test(id)) return new Response(null, { status: 400, headers: noStore })
   const language = request.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "nb"
   try {
-    const report = await getCompetitionReportData(actorId, id)
+    const report = await getCompetitionReportData(actorId, id, language)
     if (report === "unauthorized") return new Response(null, { status: 401, headers: noStore })
     if (report === "forbidden") return new Response(null, { status: 403, headers: noStore })
     if (report === "not-found") return new Response(null, { status: 404, headers: noStore })

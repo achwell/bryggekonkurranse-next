@@ -26,15 +26,15 @@ const roles = new Set<Role>(["BREWER", "MASTER"])
 const organizationRoles = new Set<OrganizationRole>(["ADMIN", "ORGANIZER", "JUDGE"])
 
 export const isUserAdministrator = async (userId: string) => {
-  const rows = await databasePool().query<Array<{ allowed: number | boolean }>>(
-    `SELECT (
-       EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id = ? AND ur.role = 'MASTER') OR
+  const rows = await databasePool().query<Array<{ allowed: number | boolean; locked: number | boolean }>>(
+    `SELECT u.locked, (
+       EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = 'MASTER') OR
        EXISTS(SELECT 1 FROM organization_memberships om JOIN organizations o ON o.id = om.organization_id
-              WHERE om.user_id = ? AND om.role = 'ADMIN' AND o.locked = FALSE)
-     ) AS allowed`,
-    [userId, userId],
+              WHERE om.user_id = u.id AND om.role = 'ADMIN' AND o.locked = FALSE)
+     ) AS allowed FROM app_users u WHERE u.id = ? LIMIT 1`,
+    [userId],
   )
-  return Boolean(rows[0] && enabled(rows[0].allowed))
+  return Boolean(rows[0] && !enabled(rows[0].locked) && enabled(rows[0].allowed))
 }
 
 const mapAdminUsers = async (users: UserRow[]): Promise<AdminUser[]> => {
