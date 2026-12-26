@@ -16,6 +16,7 @@ export async function GET(request: NextRequest, context: Context) {
   if (!uuidPattern.test(id)) return new Response(null, { status: 400, headers: noStore })
   try {
     const result = await getCompetitionOrganizers(id, actorId)
+    if (result === "unauthorized") return new Response(null, { status: 401, headers: noStore })
     if (result === "not-found") return new Response(null, { status: 404, headers: noStore })
     if (result === "forbidden") return new Response(null, { status: 403, headers: noStore })
     return Response.json(result, { headers: noStore })
@@ -39,6 +40,7 @@ export async function PUT(request: NextRequest, context: Context) {
   if (!parsed.success) return new Response(null, { status: 400, headers: noStore })
   try {
     const result = await replaceCompetitionOrganizers(id, actorId, parsed.data.organizerIds)
+    if (result === "unauthorized") return new Response(null, { status: 401, headers: noStore })
     if (result === "not-found") return new Response(null, { status: 404, headers: noStore })
     if (result === "forbidden") return new Response(null, { status: 403, headers: noStore })
     if (result === "read-only") return new Response(null, { status: 409, headers: noStore })

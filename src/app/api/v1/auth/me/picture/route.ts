@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   try {
     const image = await getSelectedProfilePicture(userId)
+    if (image === "unauthorized") return new Response(null, { status: 401, headers: noStore })
     return image
       ? new Response(new Uint8Array(image), { status: 200, headers: { ...noStore, "Content-Type": "image/png" } })
       : new Response(null, { status: 404, headers: noStore })

@@ -15,6 +15,17 @@ const isTrue = (value: number | boolean | null | undefined) => value === true ||
 
 const authorizeCompetition = async (competitionId: string, actorId: string) => {
   const pool = databasePool()
+  const actors = await pool.query<Array<{ locked: number | boolean; master: number | boolean; hasMembership: number | boolean; hasUnlockedMembership: number | boolean }>>(
+    `SELECT u.locked, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
+       EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id) AS hasMembership,
+       EXISTS(SELECT 1 FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id
+              WHERE m.user_id=u.id AND o.locked=FALSE) AS hasUnlockedMembership
+     FROM app_users u WHERE u.id=? LIMIT 1`, [actorId],
+  )
+  const actor = actors[0]
+  if (!actor || isTrue(actor.locked) || (!isTrue(actor.master) && isTrue(actor.hasMembership) && !isTrue(actor.hasUnlockedMembership))) {
+    return { type: "unauthorized" as const }
+  }
   const rows = await pool.query<CompetitionAccess[]>(
     `SELECT c.id, c.organization_id AS organizationId, c.organizer_id AS organizerId, c.status,
        o.locked AS organizationLocked
@@ -23,10 +34,7 @@ const authorizeCompetition = async (competitionId: string, actorId: string) => {
   )
   const competition = rows[0]
   if (!competition || !competition.organizationId) return { type: "not-found" as const }
-  const roleRows = await pool.query<Array<{ role: string }>>(
-    "SELECT role FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId],
-  )
-  const master = roleRows.length > 0
+  const master = isTrue(actor.master)
   if (!master && isTrue(competition.organizationLocked)) return { type: "not-found" as const }
   if (!master) {
     const membership = await pool.query<Array<{ id: string }>>(
@@ -39,7 +47,7 @@ const authorizeCompetition = async (competitionId: string, actorId: string) => {
   return { type: "authorized" as const, competition, master }
 }
 
-export const getCompetitionOrganizers = async (competitionId: string, actorId: string): Promise<CompetitionOrganizers | "not-found" | "forbidden"> => {
+export const getCompetitionOrganizers = async (competitionId: string, actorId: string): Promise<CompetitionOrganizers | "not-found" | "forbidden" | "unauthorized"> => {
   const access = await authorizeCompetition(competitionId, actorId)
   if (access.type !== "authorized") return access.type
   const { competition } = access
@@ -65,11 +73,22 @@ export const replaceCompetitionOrganizers = async (
   competitionId: string,
   actorId: string,
   organizerIds: string[],
-): Promise<"updated" | "not-found" | "forbidden" | "read-only" | "invalid"> => {
+): Promise<"updated" | "not-found" | "forbidden" | "unauthorized" | "read-only" | "invalid"> => {
   const pool = databasePool()
   const connection = await pool.getConnection()
   try {
     await connection.beginTransaction()
+    const actors = await connection.query<Array<{ locked: number | boolean; master: number | boolean; hasMembership: number | boolean; hasUnlockedMembership: number | boolean }>>(
+      `SELECT u.locked, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
+         EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id) AS hasMembership,
+         EXISTS(SELECT 1 FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id
+                WHERE m.user_id=u.id AND o.locked=FALSE) AS hasUnlockedMembership
+       FROM app_users u WHERE u.id=? LIMIT 1 FOR UPDATE`, [actorId],
+    )
+    const actor = actors[0]
+    if (!actor || isTrue(actor.locked) || (!isTrue(actor.master) && isTrue(actor.hasMembership) && !isTrue(actor.hasUnlockedMembership))) {
+      await connection.rollback(); return "unauthorized"
+    }
     const rows = await connection.query<CompetitionAccess[]>(
       `SELECT c.id, c.organization_id AS organizationId, c.organizer_id AS organizerId, c.status,
          o.locked AS organizationLocked
@@ -78,10 +97,7 @@ export const replaceCompetitionOrganizers = async (
     )
     const competition = rows[0]
     if (!competition || !competition.organizationId) { await connection.rollback(); return "not-found" }
-    const masterRows = await connection.query<Array<{ user_id: string }>>(
-      "SELECT user_id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId],
-    )
-    const master = masterRows.length > 0
+    const master = isTrue(actor.master)
     if (!master && isTrue(competition.organizationLocked)) { await connection.rollback(); return "not-found" }
     if (!master) {
       const membership = await connection.query<Array<{ user_id: string }>>(
@@ -91,8 +107,11 @@ export const replaceCompetitionOrganizers = async (
       if (membership.length === 0) { await connection.rollback(); return "forbidden" }
     }
     if (competition.status !== "PLANNING") { await connection.rollback(); return "read-only" }
-    const selectedIds = [...new Set(organizerIds)]
-    if (selectedIds.length !== organizerIds.length || selectedIds.includes(competition.organizerId ?? "")) {
+    // Spring binds these values as UUIDs before checking duplicates or querying.
+    // Normalize first so casing differences cannot select the same organizer twice.
+    const normalizedOrganizerIds = organizerIds.map((id) => id.toLowerCase())
+    const selectedIds = [...new Set(normalizedOrganizerIds)]
+    if (selectedIds.length !== normalizedOrganizerIds.length || selectedIds.includes((competition.organizerId ?? "").toLowerCase())) {
       await connection.rollback(); return "invalid"
     }
     const existingRows = await connection.query<Array<{ user_id: string }>>(

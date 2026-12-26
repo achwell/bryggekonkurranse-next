@@ -30,23 +30,25 @@ const asOrganization = (row: OrganizationRow): OrganizationRecord => ({
 
 export const isMasterUser = async (userId: string) => {
   const rows = await databasePool().query<Array<{ id: string }>>(
-    "SELECT user_id AS id FROM user_roles WHERE user_id = ? AND role = 'MASTER' LIMIT 1",
+    `SELECT ur.user_id AS id FROM user_roles ur JOIN app_users u ON u.id = ur.user_id
+     WHERE ur.user_id = ? AND ur.role = 'MASTER' AND u.locked = FALSE LIMIT 1`,
     [userId],
   )
   return rows.length > 0
 }
 
 export const organizationMembershipAccess = async (organizationId: string, actorId: string) => {
-  const rows = await databasePool().query<Array<{ locked: number | boolean; memberRole: string | null }>>(
-    `SELECT o.locked, (
+  const rows = await databasePool().query<Array<{ locked: number | boolean; actorLocked: number | boolean | null; memberRole: string | null }>>(
+    `SELECT o.locked, (SELECT u.locked FROM app_users u WHERE u.id = ?) AS actorLocked, (
        SELECT om.role FROM organization_memberships om
        WHERE om.organization_id = o.id AND om.user_id = ? AND om.role = 'ADMIN'
        LIMIT 1
      ) AS memberRole
      FROM organizations o WHERE o.id = ? LIMIT 1`,
-    [actorId, organizationId],
+    [actorId, actorId, organizationId],
   )
   if (rows.length === 0) return "not-found" as const
+  if (rows[0].actorLocked === null || rows[0].actorLocked === true || rows[0].actorLocked === 1) return "forbidden" as const
   if (await isMasterUser(actorId)) return "allowed" as const
   if (rows[0].locked === true || rows[0].locked === 1 || rows[0].memberRole !== "ADMIN") return "forbidden" as const
   return "allowed" as const

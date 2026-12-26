@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server"
+import { z } from "zod"
 
 import { zBeerEntryWrite } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
@@ -8,7 +9,10 @@ export const dynamic = "force-dynamic"
 type Context = { params: Promise<{ id: string }> }
 const noStore = { "Cache-Control": "no-store" }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
-const entryWriteSchema = zBeerEntryWrite.extend({ styleId: zBeerEntryWrite.shape.styleId.refine((value) => uuid.test(value)) })
+const entryWriteSchema = zBeerEntryWrite.extend({
+  styleId: zBeerEntryWrite.shape.styleId.refine((value) => uuid.test(value)),
+  fieldValues: z.record(z.uuid(), z.string().nullable()).optional(),
+})
 
 export async function GET(request: NextRequest, context: Context) {
   const actorId = getAuthenticatedUserId(request)

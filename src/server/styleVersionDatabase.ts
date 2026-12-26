@@ -18,6 +18,11 @@ type RawStyle = Omit<BeerStyleData, "entryFields" | "vitals" | "profile" | "upda
 
 const hashDetails = (value: StyleVersionDetails) => `"${createHash("sha256").update(JSON.stringify(value)).digest("hex")}"`
 export const styleVersionEtag = (value: StyleVersionDetails) => hashDetails(value)
+const validLocalDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
 const normalizeWrite = (body: StyleVersionWrite): NormalizedVersionWrite => ({
   label: body.label.trim(),
   categories: body.categories.map((category) => ({
@@ -26,7 +31,7 @@ const normalizeWrite = (body: StyleVersionWrite): NormalizedVersionWrite => ({
     styles: category.styles.map((style) => ({
       ...style,
       name: style.name.trim(),
-      entryFields: (style.entryFields ?? []).map((field) => ({ ...field, label: field.label.trim() })),
+      entryFields: (style.entryFields ?? []).map((field) => ({ ...field, id: field.id.toLowerCase(), label: field.label.trim() })),
     })),
   })),
 })
@@ -83,17 +88,22 @@ export const validateStyleVersionInput = (body: StyleVersionWrite) => {
     const codes = new Set<string>()
     for (const style of category.styles) {
       if (!/^[A-Z0-9]{1,16}$/u.test(style.code) || !style.name.trim() || style.name.length > 160 || codes.has(style.code)) return false
+      if (style.updated != null && !validLocalDate(style.updated)) return false
       codes.add(style.code)
       const fieldIds = new Set<string>()
       const entryFields = style.entryFields ?? []
       for (const field of entryFields) {
-        if (!field.label.trim() || field.label.length > 120 || fieldIds.has(field.id)) return false
-        fieldIds.add(field.id)
+        const fieldId = field.id.toLowerCase()
+        if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(field.id) || !field.label.trim() ||
+          field.label.length > 120 || fieldIds.has(fieldId)) return false
+        fieldIds.add(fieldId)
       }
       if (entryFields.length > 30) return false
       if (style.updatedNotes && style.updatedNotes.length > 8000 || style.notes && style.notes.length > 8000) return false
       if (style.profile && Object.values(style.profile).some((text) => text != null && text.length > 8000)) return false
       const vitals = style.vitals
+      if (vitals && Object.values(vitals).some((value) => value != null &&
+        (!Number.isFinite(value) || Math.abs(value) >= 100000 || Number(value.toFixed(3)) !== value))) return false
       if (vitals && [[vitals.ogMin, vitals.ogMax], [vitals.fgMin, vitals.fgMax], [vitals.abvMin, vitals.abvMax],
         [vitals.ibuMin, vitals.ibuMax], [vitals.ebcMin, vitals.ebcMax]].some(([min, max]) => min != null && max != null && min > max)) return false
     }
@@ -276,6 +286,7 @@ export const deleteStyleVersion = async (guidelineId: string, versionId: string)
 }
 
 export const attachOriginalStyleSource = async (guidelineId: string, versionId: string, source: StyleVersionWrite, positionalCodes = false) => {
+  if (!validateStyleVersionInput(source)) return "invalid" as const
   const normalized = normalizeWrite(source)
   const connection = await databasePool().getConnection()
   try {

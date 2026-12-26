@@ -42,6 +42,25 @@ export const databasePool = () => {
   return pool
 }
 
+export const isSessionAccountAuthorized = async (userId: string) => {
+  const rows = await databasePool().query<Array<{
+    locked: number | boolean
+    master: number | boolean
+    hasMembership: number | boolean
+    hasUnlockedMembership: number | boolean
+  }>>(
+    `SELECT u.locked, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
+       EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id) AS hasMembership,
+       EXISTS(SELECT 1 FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id
+              WHERE m.user_id=u.id AND o.locked=FALSE) AS hasUnlockedMembership
+     FROM app_users u WHERE u.id=? LIMIT 1`, [userId],
+  )
+  const actor = rows[0]
+  const truthy = (value: number | boolean) => value === true || value === 1
+  return !!actor && !truthy(actor.locked) &&
+    (truthy(actor.master) || !truthy(actor.hasMembership) || truthy(actor.hasUnlockedMembership))
+}
+
 const lookupCredentials = async (normalizedEmail: string) => {
   const rows = await databasePool().query<AccountCredentials[]>(
     `SELECT

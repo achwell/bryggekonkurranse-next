@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic"
 type Context = { params: Promise<{ id: string; siteId: string }> }
 const noStore = { "Cache-Control": "no-store" }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
+const judgingSiteWriteSchema = zJudgingSiteWrite.extend({
+  name: zJudgingSiteWrite.shape.name.refine((name) => name.trim().length > 0),
+})
 
 export async function PUT(request: NextRequest, context: Context) {
   const actorId = getAuthenticatedUserId(request)
@@ -18,7 +21,7 @@ export async function PUT(request: NextRequest, context: Context) {
   if (!uuid.test(id) || !uuid.test(siteId)) return new Response(null, { status: 400, headers: noStore })
   let body: unknown
   try { body = await request.json() } catch { return new Response(null, { status: 400, headers: noStore }) }
-  const parsed = zJudgingSiteWrite.safeParse(body)
+  const parsed = judgingSiteWriteSchema.safeParse(body)
   if (!parsed.success || parsed.data.judgeIds.some((judgeId) => !uuid.test(judgeId))) return new Response(null, { status: 400, headers: noStore })
   try {
     const result = await updateCompetitionJudgingSite(actorId, id, siteId, parsed.data)
