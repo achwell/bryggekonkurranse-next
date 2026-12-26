@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { zAdminUserUpdate } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { isUserAdministrator, updateAdminUser } from "@/server/userAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -13,6 +14,7 @@ export async function PUT(request: NextRequest, context: Context) {
   const actorId = getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   try {
+    if (!(await isSessionAccountAuthorized(actorId))) return new Response(null, { status: 401, headers: noStore })
     if (!(await isUserAdministrator(actorId))) return new Response(null, { status: 403, headers: noStore })
     const cookie = request.cookies.get("brygge_csrf")?.value
     const csrf = request.headers.get("x-csrf-token")
@@ -46,6 +48,7 @@ export async function DELETE(request: NextRequest, context: Context) {
   const actorId = getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   try {
+    if (!(await isSessionAccountAuthorized(actorId))) return new Response(null, { status: 401, headers: noStore })
     if (!(await isUserAdministrator(actorId))) return new Response(null, { status: 403, headers: noStore })
     const cookie = request.cookies.get("brygge_csrf")?.value
     const csrf = request.headers.get("x-csrf-token")

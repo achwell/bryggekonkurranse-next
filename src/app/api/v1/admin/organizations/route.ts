@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { zOrganizationWrite } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { createOrganization, isMasterUser, listOrganizations } from "@/server/organizationAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -11,6 +12,7 @@ const noStore = { "Cache-Control": "no-store" }
 const accessStatus = async (request: NextRequest) => {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return 401
+  if (!(await isSessionAccountAuthorized(userId))) return 401
   return (await isMasterUser(userId)) ? 200 : 403
 }
 

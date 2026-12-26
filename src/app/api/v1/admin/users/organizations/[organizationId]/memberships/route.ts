@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { zSetMembershipBody } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import {
   listOrganizationMemberships,
   organizationMembershipAccess,
@@ -17,6 +18,7 @@ const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 const getAuthorization = async (request: NextRequest, organizationId: string) => {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return { status: 401 as const }
+  if (!(await isSessionAccountAuthorized(userId))) return { status: 401 as const }
   const access = await organizationMembershipAccess(organizationId, userId)
   if (access === "not-found") return { status: 404 as const }
   if (access === "forbidden") return { status: 403 as const }

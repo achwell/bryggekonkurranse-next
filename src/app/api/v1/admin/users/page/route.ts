@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { isUserAdministrator, listAdminUsersPage } from "@/server/userAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   try {
+    if (!(await isSessionAccountAuthorized(userId))) return new Response(null, { status: 401, headers: noStore })
     if (!(await isUserAdministrator(userId))) return new Response(null, { status: 403, headers: noStore })
     const search = request.nextUrl.searchParams
     return Response.json(await listAdminUsersPage({

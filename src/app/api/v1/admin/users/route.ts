@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { zRegistrationWritable } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { createAdminUser, isUserAdministrator } from "@/server/userAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -10,6 +11,7 @@ const noStore = { "Cache-Control": "no-store" }
 const authorized = async (request: NextRequest) => {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return { status: 401 as const }
+  if (!(await isSessionAccountAuthorized(userId))) return { status: 401 as const }
   return (await isUserAdministrator(userId)) ? { status: 200 as const } : { status: 403 as const }
 }
 

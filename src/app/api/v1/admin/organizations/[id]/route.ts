@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 
 import { zOrganizationWrite } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { deleteOrganization, isMasterUser, updateOrganization } from "@/server/organizationAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -13,6 +14,7 @@ const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 const authorize = async (request: NextRequest) => {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return 401
+  if (!(await isSessionAccountAuthorized(userId))) return 401
   return (await isMasterUser(userId)) ? 200 : 403
 }
 
