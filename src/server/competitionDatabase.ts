@@ -1354,12 +1354,19 @@ export const assignCompetitionJudgingPanel = async (actorId: string, competition
       const conflict = await connection.query<Array<{ found: number | boolean }>>(
         `SELECT EXISTS(SELECT 1 FROM beer_entries own_entry JOIN beer_styles own_style ON own_style.id=own_entry.style_id
          JOIN style_categories own_category ON own_category.id=own_style.category_id
-         WHERE own_entry.competition_id=? AND own_entry.brewer_id IN (${judgeIds.map(() => "?").join(",")}) AND EXISTS(
-           SELECT 1 FROM judging_round_entries re JOIN beer_entries target ON target.id=re.entry_id
-           JOIN beer_styles target_style ON target_style.id=target.style_id JOIN style_categories target_category ON target_category.id=target_style.category_id
-           WHERE re.round_id=? AND target.disqualification_comment IS NULL AND target.style_version_id=own_entry.style_version_id
-             AND target_category.category_number=own_category.category_number
-         )) AS found`, [competitionId, ...judgeIds, roundId],
+         WHERE own_entry.competition_id=? AND own_entry.brewer_id IN (${judgeIds.map(() => "?").join(",")}) AND (
+             (?='OVERALL_FINAL' AND EXISTS(
+               SELECT 1 FROM judging_round_entries re JOIN beer_entries target ON target.id=re.entry_id
+               JOIN beer_styles target_style ON target_style.id=target.style_id JOIN style_categories target_category ON target_category.id=target_style.category_id
+               WHERE re.round_id=? AND target.style_version_id=own_entry.style_version_id
+                 AND target_category.category_number=own_category.category_number
+             )) OR (?<>'OVERALL_FINAL' AND EXISTS(
+               SELECT 1 FROM judging_round_entries re JOIN beer_entries target ON target.id=re.entry_id
+               JOIN beer_styles target_style ON target_style.id=target.style_id JOIN style_categories target_category ON target_category.id=target_style.category_id
+               WHERE re.round_id=? AND target.disqualification_comment IS NULL AND target.style_version_id=own_entry.style_version_id
+                 AND target_category.category_number=own_category.category_number
+             ))
+         )) AS found`, [competitionId, ...judgeIds, round.stage, roundId, round.stage, roundId],
       )
       if (bool(conflict[0]?.found)) { await connection.rollback(); return "judge-conflict" as const }
     }
