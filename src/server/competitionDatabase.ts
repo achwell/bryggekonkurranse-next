@@ -72,6 +72,7 @@ const resolveOrganization = async (
   )
   if (actorRows.length === 0) return { type: "unauthorized" }
   if (bool(actorRows[0].locked)) return { type: "unauthorized" }
+  if (!await actorSessionAllowed(connection, actorId)) return { type: "unauthorized" }
   if (await actorIsMaster(connection, actorId)) {
     if (requestedId) {
       const requested = await connection.query<Array<{ id: string }>>(
