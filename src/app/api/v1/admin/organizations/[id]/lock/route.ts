@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 
 import { getAuthenticatedUserId } from "@/server/backendSession"
+import { isSessionAccountAuthorized } from "@/server/authDatabase"
 import { isMasterUser, setOrganizationLocked } from "@/server/organizationAdminDatabase"
 
 export const dynamic = "force-dynamic"
@@ -12,6 +13,7 @@ const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 export async function PUT(request: NextRequest, context: Context) {
   const userId = getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
+  if (!(await isSessionAccountAuthorized(userId))) return new Response(null, { status: 401, headers: noStore })
   if (!(await isMasterUser(userId))) return new Response(null, { status: 403, headers: noStore })
   const cookie = request.cookies.get("brygge_csrf")?.value
   const csrf = request.headers.get("x-csrf-token")
