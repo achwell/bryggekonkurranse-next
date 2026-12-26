@@ -129,7 +129,7 @@ const manageCompetition = async (
   if (!competition) return { type: "not-found" }
   const master = await actorIsMaster(connection, actorId)
   if (master) return { type: "ok", competition }
-  if (!competition.organizationId || await (async () => {
+  if (competition.organizationId && await (async () => {
     const lockedRows = await connection.query<Array<{ locked: number | boolean }>>(
       "SELECT locked FROM organizations WHERE id=? LIMIT 1", [competition.organizationId],
     )
