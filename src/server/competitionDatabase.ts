@@ -953,15 +953,16 @@ export const publishCompetitionResults = async (actorId: string, competitionId: 
       )
     }
     const reviewRows = await connection.query<Array<{
-      entryId: string; judgeId: string; score: number | null; feedback: string | null; sheet: string | null
+      id: string; entryId: string; judgeId: string; score: number | null; feedback: string | null; sheet: string | null
       reviewDate: string | Date | null; roundId: string; roundName: string; stage: JudgingStage; judgeName: string; judgeNumber: number | null
     }>>(
-      `SELECT a.entry_id AS entryId, a.judge_id AS judgeId, a.score, a.feedback, a.sheet, a.review_date AS reviewDate,
+      `SELECT a.id, a.entry_id AS entryId, a.judge_id AS judgeId, a.score, a.feedback, a.sheet, a.review_date AS reviewDate,
        r.id AS roundId, r.name AS roundName, r.stage, u.display_name AS judgeName, jn.judge_number AS judgeNumber
        FROM judging_assignments a JOIN judging_rounds r ON r.id=a.round_id JOIN app_users u ON u.id=a.judge_id
        LEFT JOIN competition_judge_numbers jn ON jn.competition_id=r.competition_id AND jn.judge_id=a.judge_id
-       WHERE r.competition_id=? AND r.closed=TRUE AND a.score IS NOT NULL ORDER BY a.entry_id, a.id`, [competitionId],
+       WHERE r.competition_id=? AND r.closed=TRUE AND a.score IS NOT NULL`, [competitionId],
     )
+    reviewRows.sort((a, b) => a.entryId.localeCompare(b.entryId) || compareUuid(a.id, b.id))
     const allEntries = await connection.query<Array<{ id: string; brewerId: string; versionId: string; categoryNumber: number }>>(
       `SELECT e.id, e.brewer_id AS brewerId, e.style_version_id AS versionId, c.category_number AS categoryNumber
        FROM beer_entries e JOIN beer_styles s ON s.id=e.style_id JOIN style_categories c ON c.id=s.category_id WHERE e.competition_id=?`, [competitionId],
