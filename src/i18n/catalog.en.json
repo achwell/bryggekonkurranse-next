@@ -326,6 +326,7 @@
     "judge": "Judge",
     "judgeNameWithNumber": "{name} · no. {number}",
     "judgeQualification": "Judge qualification",
+    "registerAsJudge": "I am a certified judge",
     "masterRole": "Master administrator",
     "minimumCharacters": "Use at least {count} characters.",
     "mouthfeel": "Mouthfeel",

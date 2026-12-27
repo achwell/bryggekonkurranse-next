@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { ApiRequestError } from "@/api/client"
+import { JudgeQualificationFields } from "@/features/judging/JudgeQualificationFields"
 import { ProfileInputs } from "@/features/profile/ProfileInputs"
 import { profileSchema, profileValues } from "@/features/profile/profileSchema"
 import { t } from "@/i18n/messages"
@@ -15,6 +16,7 @@ import { useRegisterAccountMutation, useRegisterOrganizationMutation } from "./s
 const registrationSchema = passwordSchema
   .extend({
     profile: profileSchema,
+    registerAsJudge: z.boolean(),
     emailConfirmation: z.string().trim().min(1, t("repeatEmail")),
     passwordConfirmation: z.string().min(1, t("repeatPassword")),
     organization: z
@@ -28,6 +30,10 @@ const registrationSchema = passwordSchema
   .refine(({ password, passwordConfirmation }) => !passwordConfirmation || password === passwordConfirmation, {
     path: ["passwordConfirmation"],
     message: t("passwordsDoNotMatch"),
+  })
+  .refine(({ profile, registerAsJudge }) => !registerAsJudge || (profile.judge_qualifications?.length ?? 0) > 0, {
+    path: ["profile", "judge_qualifications"],
+    message: t("selectAtLeastOneQualification"),
   })
 
 type Registration = z.infer<typeof registrationSchema>
@@ -47,6 +53,7 @@ export const RegistrationForm = ({
   const registerOrganizationMutation = useRegisterOrganizationMutation()
   const {
     register,
+    control,
     handleSubmit,
     setError,
     clearErrors,
@@ -57,13 +64,19 @@ export const RegistrationForm = ({
     defaultValues: {
       password: "",
       profile: profileValues(),
+      registerAsJudge: false,
       emailConfirmation: "",
       passwordConfirmation: "",
       organization: { name: "", organizationNumber: "", logoDataUrl: null },
     },
   })
+  const registerAsJudge = useWatch({ control, name: "registerAsJudge" })
 
-  const submit = async ({ profile, password, organization }: Registration) => {
+  const submit = async ({ profile, password, organization, registerAsJudge: wantsToJudge }: Registration) => {
+    const submittedProfile = {
+      ...profile,
+      judge_qualifications: wantsToJudge ? (profile.judge_qualifications ?? []) : [],
+    }
     try {
       if (organizationRegistration) {
         if (!organization?.name.trim()) {
@@ -80,13 +93,13 @@ export const RegistrationForm = ({
         }
         await registerOrganizationMutation.mutateAsync({
           body: {
-            account: { profile, password },
+            account: { profile: submittedProfile, password },
             organization: { ...organization, name: organization.name.trim() },
           },
           throwOnError: true,
         })
       } else {
-        await registerMutation.mutateAsync({ body: { profile, password }, throwOnError: true })
+        await registerMutation.mutateAsync({ body: { profile: submittedProfile, password }, throwOnError: true })
       }
       onRegistered()
     } catch (failure) {
@@ -162,6 +175,29 @@ export const RegistrationForm = ({
           errors={errors.profile ?? {}}
           namesInRow
         />
+        {!organizationRegistration && (
+          <>
+            <label className="inline-flex w-fit items-center gap-2">
+              <input type="checkbox" {...register("registerAsJudge")} />
+              {t("registerAsJudge")}
+            </label>
+            {registerAsJudge && (
+              <Controller
+                control={control}
+                name="profile.judge_qualifications"
+                render={({ field }) => (
+                  <JudgeQualificationFields
+                    name={field.name}
+                    selected={field.value ?? []}
+                    onBlur={field.onBlur}
+                    onChange={field.onChange}
+                    error={errors.profile?.judge_qualifications?.message}
+                  />
+                )}
+              />
+            )}
+          </>
+        )}
         <FormInput
           label={t("repeatEmail")}
           registration={register("emailConfirmation")}

@@ -4,6 +4,8 @@ import mariadb, { type Pool } from "mariadb"
 import { pbkdf2, randomBytes, timingSafeEqual, randomUUID } from "node:crypto"
 import { promisify } from "node:util"
 
+import type { JudgeQualification } from "@/api/generated/types.gen"
+
 const derivePbkdf2 = promisify(pbkdf2)
 const iterations = 310_000
 const keyLength = 32
@@ -114,9 +116,19 @@ export type NewAccountProfile = {
   phone: string
   email: string
   brewery_name: string | null
+  judge_qualifications?: JudgeQualification[]
 }
 
-export const createLocalAccount = async (profile: NewAccountProfile, password: string): Promise<"created" | "email-conflict"> => {
+export const createLocalAccount = async (
+  profile: NewAccountProfile,
+  password: string,
+): Promise<"created" | "email-conflict" | "invalid-qualifications"> => {
+  const qualifications = profile.judge_qualifications ?? []
+  const uniqueQualifications = new Set(qualifications)
+  if (
+    qualifications.length > 5 || uniqueQualifications.size !== qualifications.length ||
+    (uniqueQualifications.has("NOT_CERTIFIED") && uniqueQualifications.size > 1)
+  ) return "invalid-qualifications"
   const salt = randomBytes(16)
   const derived = await derivePbkdf2(password, salt, iterations, keyLength, digest)
   const passwordHash = Buffer.concat([salt, derived]).toString("hex")
@@ -150,6 +162,12 @@ export const createLocalAccount = async (profile: NewAccountProfile, password: s
     await connection.query("INSERT INTO local_accounts (user_id, password_hash) VALUES (?, ?)", [userId, passwordHash])
     await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'BREWER')", [userId])
     if (isFirstUser) await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'MASTER')", [userId])
+    for (const qualification of qualifications) {
+      await connection.query(
+        "INSERT INTO user_judge_qualifications (user_id, qualification) VALUES (?, ?)",
+        [userId, qualification],
+      )
+    }
     await connection.commit()
     return "created"
   } catch (error) {

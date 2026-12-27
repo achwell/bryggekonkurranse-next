@@ -326,6 +326,7 @@
     "judge": "Dommer",
     "judgeNameWithNumber": "{name} · nr. {number}",
     "judgeQualification": "Dommerkvalifikasjon",
+    "registerAsJudge": "Jeg er sertifisert dommer",
     "masterRole": "Hovedadministrator",
     "minimumCharacters": "Bruk minst {count} tegn.",
     "mouthfeel": "Fysisk følelse i munnen",
