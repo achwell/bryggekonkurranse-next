@@ -29,6 +29,17 @@ type StageRow = { stage: JudgingStage; stagePosition: number | null; advanceCoun
 type Access = { type: "ok"; organizationId: string } | { type: "unauthorized" | "forbidden" | "not-found" }
 
 const bool = (value: number | boolean | null | undefined) => value === true || value === 1
+const compareUuid = (first: string, second: string) => {
+  const asJavaUuidOrder = (value: string) => {
+    const hex = value.replaceAll("-", "").toLowerCase()
+    const firstNibble = Number.parseInt(hex[0], 16) ^ 8
+    const secondNibble = Number.parseInt(hex[16], 16) ^ 8
+    return `${firstNibble.toString(16)}${hex.slice(1, 16)}${secondNibble.toString(16)}${hex.slice(17)}`
+  }
+  const left = asJavaUuidOrder(first)
+  const right = asJavaUuidOrder(second)
+  return left < right ? -1 : left > right ? 1 : 0
+}
 const actorSessionAllowed = async (
   connection: Awaited<ReturnType<ReturnType<typeof databasePool>["getConnection"]>>,
   actorId: string,
@@ -863,7 +874,7 @@ export const previewCompetitionResults = async (actorId: string, competitionId: 
       const stage = completed.map(({ roundId }) => roundById.get(roundId)!.stage).sort((a, b) => ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(b) - ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(a))[0]
       const scores = completed.filter(({ roundId }) => roundById.get(roundId)!.stage === stage).map(({ score }) => score!)
       return [{ entry, stage, scores, total: scores.reduce((sum, score) => sum + score, 0) }]
-    }).sort((a, b) => ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(b.stage) - ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(a.stage) || b.total * a.scores.length - a.total * b.scores.length || a.entry.id.localeCompare(b.entry.id))
+    }).sort((a, b) => ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(b.stage) - ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"].indexOf(a.stage) || b.total * a.scores.length - a.total * b.scores.length || compareUuid(a.entry.id, b.entry.id))
     let rank = 0
     const results = rankedRows.map((row, index) => {
       const previous = rankedRows[index - 1]
@@ -874,7 +885,7 @@ export const previewCompetitionResults = async (actorId: string, competitionId: 
       const rows = activeEntries.flatMap((entry) => {
         const scores = assignments.filter((assignment) => assignment.entryId === entry.id && assignment.roundId === round.id && assignment.score != null && !ineligible(entry.id, round.id, assignment.judgeId)).map(({ score }) => score!)
         return scores.length ? [{ entry, scores, total: scores.reduce((sum, score) => sum + score, 0) }] : []
-      }).sort((a, b) => b.total * a.scores.length - a.total * b.scores.length || a.entry.id.localeCompare(b.entry.id))
+      }).sort((a, b) => b.total * a.scores.length - a.total * b.scores.length || compareUuid(a.entry.id, b.entry.id))
       let roundRank = 0
       const roundRanked = rows.map((row, index) => {
         const previous = rows[index - 1]
@@ -1168,7 +1179,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
             })
             if (!scored.length) return []
             return [{ entry, scored, total: scored.reduce((sum, review) => sum + review.score!, 0) }]
-          }).sort((a, b) => b.total * a.scored.length - a.total * b.scored.length || a.entry.id.localeCompare(b.entry.id))
+          }).sort((a, b) => b.total * a.scored.length - a.total * b.scored.length || compareUuid(a.entry.id, b.entry.id))
           let rank = 0
           const resultRows: RankedBeerResult[] = []
           const myResults: OwnBeerResult[] = []
