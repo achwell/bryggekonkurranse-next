@@ -1308,7 +1308,7 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
           ineligible: isIneligible(assignment.roundId, entry.id, assignment.judgeId),
           review: assignment.score == null ? null : { score: assignment.score, feedback: assignment.feedback, sheet, date },
           round: roundInfo }
-      })
+      }).sort((first, second) => first.judge.name < second.judge.name ? -1 : first.judge.name > second.judge.name ? 1 : 0)
       return { id: entry.id, name: entry.name,
         style: { styleId: entry.styleId, versionId: entry.versionId, guidelineName: entry.guidelineName, versionLabel: entry.versionLabel,
           categoryNumber: entry.categoryNumber, categoryName: entry.categoryName, code: entry.code, name: entry.styleName },
