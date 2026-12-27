@@ -147,7 +147,7 @@ export const createCompetitionBeerEntry = async (actorId: string, competitionId:
           `SELECT s.id, g.id AS guidelineId, c.category_number AS categoryNumber, s.style_code AS code, s.name, v.label AS versionLabel
            FROM beer_styles s JOIN style_categories c ON c.id=s.category_id
            JOIN style_guideline_versions v ON v.id=c.version_id JOIN style_guidelines g ON g.id=v.guideline_id
-           WHERE s.id=? AND g.id=? LIMIT 1`, [value, style.guidelineId],
+           WHERE s.id=? AND g.id=? LIMIT 1`, [value.toLowerCase(), style.guidelineId],
         )
         if (!baseRows.length) { await connection.rollback(); return "invalid" as const }
         const base = baseRows[0]
@@ -376,7 +376,7 @@ export const updateCompetitionBeerEntry = async (actorId: string, competitionId:
         if (value && field.type === "BASE_STYLE") {
           const base = await connection.query<Array<{ id: string }>>(
             `SELECT s.id FROM beer_styles s JOIN style_categories c ON c.id=s.category_id JOIN style_guideline_versions v ON v.id=c.version_id
-             JOIN style_guidelines g ON g.id=v.guideline_id WHERE s.id=? AND g.id=(SELECT v2.guideline_id FROM beer_styles s2 JOIN style_guideline_versions v2 ON v2.id=s2.version_id WHERE s2.id=?) LIMIT 1`, [value, style.id],
+             JOIN style_guidelines g ON g.id=v.guideline_id WHERE s.id=? AND g.id=(SELECT v2.guideline_id FROM beer_styles s2 JOIN style_guideline_versions v2 ON v2.id=s2.version_id WHERE s2.id=?) LIMIT 1`, [value.toLowerCase(), style.id],
           )
           if (!base.length) { await connection.rollback(); return "invalid" as const }
           baseId = base[0].id
