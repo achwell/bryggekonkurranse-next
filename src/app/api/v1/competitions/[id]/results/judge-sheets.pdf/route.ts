@@ -15,9 +15,11 @@ export async function GET(request: NextRequest, context: Context) {
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const { id } = await context.params
   if (!uuid.test(id)) return new Response(null, { status: 400, headers: noStore })
-  const language = request.nextUrl.searchParams.get("lang") === "en" || request.nextUrl.searchParams.get("lang") === "nb"
-    ? request.nextUrl.searchParams.get("lang") as "nb" | "en"
-    : request.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "nb"
+  const requestedLanguage = request.nextUrl.searchParams.get("lang")
+  if (requestedLanguage !== null && requestedLanguage !== "en" && requestedLanguage !== "nb") {
+    return new Response(null, { status: 400, headers: noStore })
+  }
+  const language = requestedLanguage ?? (request.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "nb")
   try {
     const data = await getCompetitionJudgeSheetData(actorId, id)
     if (data === "unauthorized") return new Response(null, { status: 401, headers: noStore })

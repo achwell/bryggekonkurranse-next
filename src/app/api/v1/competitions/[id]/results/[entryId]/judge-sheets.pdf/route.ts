@@ -17,9 +17,10 @@ export async function GET(request: NextRequest, context: Context) {
   if (!uuid.test(id) || !uuid.test(entryId)) return new Response(null, { status: 400, headers: noStore })
   const roundId = request.nextUrl.searchParams.get("roundId") ?? undefined
   const requestedLanguage = request.nextUrl.searchParams.get("lang")
-  const language = requestedLanguage === "en" || requestedLanguage === "nb"
-    ? requestedLanguage
-    : request.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "nb"
+  if (requestedLanguage !== null && requestedLanguage !== "en" && requestedLanguage !== "nb") {
+    return new Response(null, { status: 400, headers: noStore })
+  }
+  const language = requestedLanguage ?? (request.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "nb")
   try {
     const data = await getPublishedEntryJudgeSheetData(actorId, id, entryId, roundId)
     if (data === "unauthorized") return new Response(null, { status: 401, headers: noStore })
