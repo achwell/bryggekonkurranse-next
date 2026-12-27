@@ -821,7 +821,8 @@ export const previewCompetitionResults = async (actorId: string, competitionId: 
        WHERE e.competition_id=? ORDER BY e.id`, [competitionId],
     )
     const rounds = await connection.query<Array<{ id: string; name: string; stage: JudgingStage; closed: number | boolean }>>(
-      "SELECT id, name, stage, closed FROM judging_rounds WHERE competition_id=? ORDER BY stage, name, id", [competitionId],
+      `SELECT id, name, stage, closed FROM judging_rounds WHERE competition_id=?
+       ORDER BY CASE stage WHEN 'PRELIMINARY' THEN 0 WHEN 'CATEGORY_FINAL' THEN 1 WHEN 'OVERALL_FINAL' THEN 2 ELSE 3 END, name, id`, [competitionId],
     )
     const roundEntries = rounds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
       `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries WHERE round_id IN (${rounds.map(() => "?").join(",")})`, rounds.map(({ id }) => id),
@@ -1219,7 +1220,8 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
        FROM judging_sites s LEFT JOIN judging_site_judges sj ON sj.site_id=s.id WHERE s.competition_id=? ORDER BY s.name, sj.judge_id`, [competitionId],
     )
     const roundRows = await connection.query<Array<{ id: string; siteId: string; stage: JudgingStage; name: string; closed: number | boolean; panelManaged: number | boolean; panelId: string | null }>>(
-      "SELECT id, site_id AS siteId, stage, name, closed, panel_managed AS panelManaged, panel_id AS panelId FROM judging_rounds WHERE competition_id=? ORDER BY id", [competitionId],
+      `SELECT id, site_id AS siteId, stage, name, closed, panel_managed AS panelManaged, panel_id AS panelId FROM judging_rounds
+       WHERE competition_id=? ORDER BY CASE stage WHEN 'PRELIMINARY' THEN 0 WHEN 'CATEGORY_FINAL' THEN 1 WHEN 'OVERALL_FINAL' THEN 2 ELSE 3 END, name, id`, [competitionId],
     )
     const roundIds = roundRows.map(({ id }) => id)
     const placeholders = roundIds.map(() => "?").join(",")
