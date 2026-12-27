@@ -1033,8 +1033,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
       "SELECT id, published_at AS publishedAt, unscored_entries AS unscoredEntries FROM competition_result_publications WHERE competition_id=? LIMIT 1", [competitionId],
     )
     const publication = publications[0]
-    if (!publication) return { publishedAt: null, results: [], unscoredEntries: 0, ownEntryIds: [], hasJudgeSheets: false, closedRounds: [], publishedRounds: [] } satisfies PublishedCompetitionResults
-    const rows = await connection.query<Array<{
+    const rows = publication ? await connection.query<Array<{
       id: string; entryId: string; brewerId: string; rank: number; name: string; breweryName: string | null; averageScore: number
       reviewCount: number; judgingStage: JudgingStage | null; styleId: string; versionId: string; guidelineName: string
       versionLabel: string; categoryNumber: number; categoryName: string; code: string; styleName: string
@@ -1044,7 +1043,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
        style_version_id AS versionId, guideline_name AS guidelineName, version_label AS versionLabel,
        category_number AS categoryNumber, category_name AS categoryName, style_code AS code, style_name AS styleName
        FROM competition_result_rows WHERE publication_id=? AND disqualified=FALSE ORDER BY placing, entry_id`, [publication.id],
-    )
+    ) : []
     const makeResult = (row: (typeof rows)[number], rank: number, averageScore = Number(row.averageScore), reviewCount = Number(row.reviewCount), stage = row.judgingStage): RankedBeerResult => ({
       entryId: row.entryId, rank, name: row.name, breweryName: row.breweryName, averageScore, reviewCount, judgingStage: stage,
       style: { styleId: row.styleId, versionId: row.versionId, guidelineName: row.guidelineName, versionLabel: row.versionLabel, categoryNumber: row.categoryNumber, categoryName: row.categoryName, code: row.code, name: row.styleName },
@@ -1203,7 +1202,8 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
         })
       }
     }
-    return { publishedAt: publication.publishedAt instanceof Date ? publication.publishedAt.toISOString() : publication.publishedAt, results, unscoredEntries: publication.unscoredEntries, ownEntryIds, hasJudgeSheets, closedRounds, publishedRounds } satisfies PublishedCompetitionResults
+    return { publishedAt: publication ? publication.publishedAt instanceof Date ? publication.publishedAt.toISOString() : publication.publishedAt : null,
+      results, unscoredEntries: publication?.unscoredEntries ?? 0, ownEntryIds, hasJudgeSheets, closedRounds, publishedRounds } satisfies PublishedCompetitionResults
   } finally { connection.release() }
 }
 
