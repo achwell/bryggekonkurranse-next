@@ -2428,7 +2428,8 @@ export const listMyJudgeAssignmentCompetitionIds = async (actorId: string) => {
 
 const requestedStageSettings = (write: CompetitionWrite, fallback?: ReturnType<typeof stageDetails>) => {
   if (write.judgingStages !== undefined && write.judgingStages.length === 0) return undefined
-  let stages = write.judgingStages?.length ? write.judgingStages : fallback?.judgingStages ?? allStages
+  // CompetitionWrite defaults omitted judgingStages to every stage in Spring.
+  const stages = write.judgingStages?.length ? write.judgingStages : allStages
   if (new Set(stages).size !== stages.length || stages.some((stage, i) => allStages.indexOf(stage) <= (i === 0 ? -1 : allStages.indexOf(stages[i - 1])))) return undefined
   return {
     stages,
