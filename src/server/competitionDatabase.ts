@@ -1684,11 +1684,11 @@ export const getCompetitionJudgeSheetData = async (actorId: string, competitionI
 export const getPublishedEntryJudgeSheetData = async (actorId: string, competitionId: string, entryId: string, roundId?: string) => {
   const connection = await databasePool().getConnection()
   try {
-    const actors = await connection.query<Array<{ id: string; master: number | boolean; brewer: number | boolean }>>(
-      `SELECT u.id, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
+    const actors = await connection.query<Array<{ id: string; locked: number | boolean; master: number | boolean; brewer: number | boolean }>>(
+      `SELECT u.id, u.locked, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
        EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='BREWER') AS brewer FROM app_users u WHERE u.id=? LIMIT 1`, [actorId],
     )
-    if (!actors.length) return "unauthorized" as const
+    if (!actors.length || bool(actors[0].locked) || !await actorSessionAllowed(connection, actorId)) return "unauthorized" as const
     const actor = actors[0]
     if (!bool(actor.master) && !bool(actor.brewer)) return "not-found" as const
     const publications = await connection.query<Array<{ id: string }>>(
@@ -1737,11 +1737,11 @@ export const getPublishedEntryJudgeSheetData = async (actorId: string, competiti
 export const getClosedRoundEntryJudgeSheetData = async (actorId: string, competitionId: string, roundId: string, entryId: string) => {
   const connection = await databasePool().getConnection()
   try {
-    const actors = await connection.query<Array<{ master: number | boolean; brewer: number | boolean }>>(
-      `SELECT EXISTS(SELECT 1 FROM user_roles WHERE user_id=? AND role='MASTER') AS master,
+    const actors = await connection.query<Array<{ locked: number | boolean; master: number | boolean; brewer: number | boolean }>>(
+      `SELECT locked, EXISTS(SELECT 1 FROM user_roles WHERE user_id=? AND role='MASTER') AS master,
        EXISTS(SELECT 1 FROM user_roles WHERE user_id=? AND role='BREWER') AS brewer FROM app_users WHERE id=? LIMIT 1`, [actorId, actorId, actorId],
     )
-    if (!actors.length) return "unauthorized" as const
+    if (!actors.length || bool(actors[0].locked) || !await actorSessionAllowed(connection, actorId)) return "unauthorized" as const
     const master = bool(actors[0].master)
     if (!master && !bool(actors[0].brewer)) return "not-found" as const
     const competitions = await connection.query<Array<{ name: string; shareCategories: number | boolean; showJudgeNames: number | boolean }>>(
