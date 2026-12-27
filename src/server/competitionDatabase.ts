@@ -1088,7 +1088,10 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
       const entry = group.rows.get(row.entryId) ?? { row, reviews: [] }
       entry.reviews.push(review); group.rows.set(row.entryId, entry); roundMap.set(id, group)
     }
-    const publishedRounds: PublishedRoundResults[] = [...roundMap.values()].sort((a, b) => (a.stage ?? "").localeCompare(b.stage ?? "") || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).map((group) => {
+    const publishedRounds: PublishedRoundResults[] = [...roundMap.values()].sort((a, b) =>
+      (a.stage === null ? -1 : allStages.indexOf(a.stage)) - (b.stage === null ? -1 : allStages.indexOf(b.stage)) ||
+      a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+    ).map((group) => {
       const ranked = [...group.rows.values()].map((item) => ({ ...item, total: item.reviews.reduce((sum, review) => sum + review.score, 0) }))
         .sort((a, b) => b.total * a.reviews.length - a.total * b.reviews.length || a.row.entryId.localeCompare(b.row.entryId))
       let rank = 0
@@ -1113,7 +1116,8 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
     if (brewerId && categories.size) {
       const publishedIds = [...roundMap.keys()].filter((id) => !id.startsWith("legacy:"))
       const closed = await connection.query<Array<{ id: string; name: string; stage: JudgingStage }>>(
-        "SELECT id, name, stage FROM judging_rounds WHERE competition_id=? AND closed=TRUE ORDER BY stage, name, id", [competitionId],
+        `SELECT id, name, stage FROM judging_rounds WHERE competition_id=? AND closed=TRUE
+         ORDER BY CASE stage WHEN 'PRELIMINARY' THEN 0 WHEN 'CATEGORY_FINAL' THEN 1 WHEN 'OVERALL_FINAL' THEN 2 ELSE 3 END, name, id`, [competitionId],
       )
       const missingRounds = closed.filter(({ id }) => !publishedIds.includes(id))
       if (missingRounds.length) {
