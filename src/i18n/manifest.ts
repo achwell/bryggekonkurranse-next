@@ -583,6 +583,7 @@ export const manifest = {
   refreshPreview: [],
   refreshResults: [],
   registeredUsers: [],
+  registerAsJudge: [],
   registrationDeadline: [],
   registrationDeadlinePassed: [],
   reinstateEntry: [],

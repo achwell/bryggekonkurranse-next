@@ -19,6 +19,7 @@ const normalizedProfile = (profile: ProfileFieldsRequest): NewAccountProfile | u
     phone: profile.phone?.trim() ?? "",
     email: profile.email?.trim().toLowerCase() ?? "",
     brewery_name: profile.brewery_name?.trim() || null,
+    judge_qualifications: profile.judge_qualifications ?? [],
   }
   const valid =
     fields.first_name.length > 0 && fields.first_name.length <= 100 && (fields.middle_name?.length ?? 0) <= 100 &&
@@ -50,7 +51,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await createLocalAccount(profile, password)
-    return new Response(null, { status: result === "created" ? 201 : 409, headers: noStore })
+    return new Response(null, {
+      status: result === "created" ? 201 : result === "email-conflict" ? 409 : 400,
+      headers: noStore,
+    })
   } catch (error) {
     console.error("Next.js account registration failed", error)
     return new Response(null, { status: 503, headers: noStore })

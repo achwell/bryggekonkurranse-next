@@ -81,15 +81,15 @@ const mapAdminUsers = async (users: UserRow[]): Promise<AdminUser[]> => {
   }
   const qualificationsByUser = new Map<string, JudgeQualification[]>()
   for (const row of qualificationRows) {
-    if (row.qualification !== "NOT_CERTIFIED") {
-      qualificationsByUser.set(row.userId, [...(qualificationsByUser.get(row.userId) ?? []), row.qualification])
-    }
+    qualificationsByUser.set(row.userId, [...(qualificationsByUser.get(row.userId) ?? []), row.qualification])
   }
   return users.map((user) => {
     const userOrganizations = [...(organizationsByUser.get(user.id)?.values() ?? [])]
     const isJudge = userOrganizations.some((organization) => organization.roles.includes("JUDGE"))
-    let userQualifications = isJudge ? qualificationsByUser.get(user.id) ?? [] : []
-    if (isJudge && userQualifications.length === 0) userQualifications = ["NOT_CERTIFIED"]
+    let userQualifications = qualificationsByUser.get(user.id) ?? []
+    if (isJudge && userQualifications.filter((qualification) => qualification !== "NOT_CERTIFIED").length === 0) {
+      userQualifications = ["NOT_CERTIFIED"]
+    }
     const profile = {
       first_name: user.first_name,
       middle_name: user.middle_name,
