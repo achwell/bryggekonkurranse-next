@@ -1229,7 +1229,7 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
     )
     const siteRows = await connection.query<Array<{ id: string; versionId: string; categoryNumber: number; name: string; judgeId: string | null }>>(
       `SELECT s.id, s.version_id AS versionId, s.category_number AS categoryNumber, s.name, sj.judge_id AS judgeId
-       FROM judging_sites s LEFT JOIN judging_site_judges sj ON sj.site_id=s.id WHERE s.competition_id=? ORDER BY s.name, sj.judge_id`, [competitionId],
+       FROM judging_sites s LEFT JOIN judging_site_judges sj ON sj.site_id=s.id WHERE s.competition_id=? ORDER BY s.name, s.id, sj.judge_id`, [competitionId],
     )
     const roundRows = await connection.query<Array<{ id: string; siteId: string; stage: JudgingStage; name: string; closed: number | boolean; panelManaged: number | boolean; panelId: string | null }>>(
       `SELECT id, site_id AS siteId, stage, name, closed, panel_managed AS panelManaged, panel_id AS panelId FROM judging_rounds
