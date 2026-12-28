@@ -39,7 +39,7 @@ const summaries = async (connection: Awaited<ReturnType<ReturnType<typeof databa
   const rows = await connection.query<Array<{ id: string; name: string; beverageType: BeverageType }>>(
     "SELECT id, name, beverage_type AS beverageType FROM style_guidelines ORDER BY name, id",
   )
-  return rows.map((row) => ({ ...row, isDefault: row.id === defaultId })).sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name))
+  return rows.map((row) => ({ ...row, isDefault: row.id === defaultId })).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
 }
 
 export const listStyleGuidelines = async () => {
@@ -67,7 +67,7 @@ export const getStyleGuideline = async (guidelineId: string): Promise<StyleGuide
     const defaultVersion = defaults[0]?.versionId
     const mappedVersions = versions.map((version) => ({ ...version, isDefault: version.id === defaultVersion,
       hasOriginalSource: version.hasOriginalSource === true || version.hasOriginalSource === 1 }))
-      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || b.label.localeCompare(a.label))
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
     return { ...guideline, isDefault: guideline.id === defaultId, versions: mappedVersions }
   } finally { connection.release() }
 }
