@@ -47,6 +47,8 @@ const compareUuid = (first: string, second: string) => {
   const right = asJavaUuidOrder(second)
   return left < right ? -1 : left > right ? 1 : 0
 }
+const sortPublishedRows = <T extends { rank: number; entryId: string }>(rows: T[]) =>
+  rows.sort((first, second) => first.rank - second.rank || compareUuid(first.entryId, second.entryId))
 const actorSessionAllowed = async (
   connection: Awaited<ReturnType<ReturnType<typeof databasePool>["getConnection"]>>,
   actorId: string,
@@ -1052,8 +1054,9 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
        average_score AS averageScore, review_count AS reviewCount, judging_stage AS judgingStage, style_id AS styleId,
        style_version_id AS versionId, guideline_name AS guidelineName, version_label AS versionLabel,
        category_number AS categoryNumber, category_name AS categoryName, style_code AS code, style_name AS styleName
-       FROM competition_result_rows WHERE publication_id=? AND disqualified=FALSE ORDER BY placing, entry_id`, [publication.id],
+       FROM competition_result_rows WHERE publication_id=? AND disqualified=FALSE ORDER BY placing`, [publication.id],
     ) : []
+    sortPublishedRows(rows)
     const makeResult = (row: (typeof rows)[number], rank: number, averageScore = Number(row.averageScore), reviewCount = Number(row.reviewCount), stage = row.judgingStage): RankedBeerResult => ({
       entryId: row.entryId, rank, name: row.name, breweryName: row.breweryName, averageScore, reviewCount, judgingStage: stage,
       style: { styleId: row.styleId, versionId: row.versionId, guidelineName: row.guidelineName, versionLabel: row.versionLabel, categoryNumber: row.categoryNumber, categoryName: row.categoryName, code: row.code, name: row.styleName },
@@ -1625,8 +1628,9 @@ export const downloadCompetitionReportCsv = async (actorId: string, competitionI
     }>>(
       `SELECT entry_id AS entryId, placing AS rank, entry_name AS name, brewery_name AS breweryName,
        category_number AS categoryNumber, style_code AS styleCode, style_name AS styleName, average_score AS averageScore
-       FROM competition_result_rows WHERE publication_id=? AND disqualified=FALSE ORDER BY placing, entry_id`, [publication.id],
+       FROM competition_result_rows WHERE publication_id=? AND disqualified=FALSE ORDER BY placing`, [publication.id],
     )
+    sortPublishedRows(rows)
     const reviews = rows.length ? await connection.query<Array<{ entryId: string; roundName: string | null; score: number; feedback: string | null }>>(
       `SELECT r.entry_id AS entryId, rv.round_name AS roundName, rv.score, rv.feedback
        FROM competition_result_reviews rv JOIN competition_result_rows r ON r.id=rv.result_id
@@ -1669,8 +1673,9 @@ export const getCompetitionReportData = async (actorId: string, competitionId: s
       `SELECT entry_id AS entryId, placing AS rank, entry_name AS name, brewery_name AS breweryName,
        category_number AS categoryNumber, style_code AS styleCode, style_name AS styleName,
        average_score AS averageScore, review_count AS reviewCount FROM competition_result_rows
-       WHERE publication_id=? AND disqualified=FALSE ORDER BY placing, entry_id`, [publication[0].id],
+       WHERE publication_id=? AND disqualified=FALSE ORDER BY placing`, [publication[0].id],
     )
+    sortPublishedRows(rows)
     const reviews = rows.length ? await connection.query<Array<{ entryId: string; roundName: string | null; score: number; feedback: string | null }>>(
       `SELECT r.entry_id AS entryId, rv.round_name AS roundName, rv.score, rv.feedback
        FROM competition_result_reviews rv JOIN competition_result_rows r ON r.id=rv.result_id
