@@ -30,6 +30,7 @@ type Access = { type: "ok"; organizationId: string } | { type: "unauthorized" | 
 
 const bool = (value: number | boolean | null | undefined) => value === true || value === 1
 const canonicalUuid = (value: string) => value.toLowerCase()
+const compareText = (first: string, second: string) => first < second ? -1 : first > second ? 1 : 0
 const normalizeJudgingPanelWrite = (body: { name: string; judgeIds: string[]; siteId?: string | null }) => ({
   ...body,
   judgeIds: body.judgeIds.map(canonicalUuid),
@@ -1110,7 +1111,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
     }
     const publishedRounds: PublishedRoundResults[] = [...roundMap.values()].sort((a, b) =>
       (a.stage === null ? -1 : allStages.indexOf(a.stage)) - (b.stage === null ? -1 : allStages.indexOf(b.stage)) ||
-      a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+      compareText(a.name, b.name) || compareText(a.id, b.id),
     ).map((group) => {
       const ranked = [...group.rows.values()].map((item) => ({ ...item, total: item.reviews.reduce((sum, review) => sum + review.score, 0) }))
         .sort((a, b) => b.total * a.reviews.length - a.total * b.reviews.length || compareUuid(a.row.entryId, b.row.entryId))
