@@ -368,7 +368,7 @@ export const getStyleImportContext = async (guidelineId: string) => {
     const defaultRows = await connection.query<Array<{ versionId: string }>>(
       "SELECT version_id AS versionId FROM style_guideline_default_versions WHERE guideline_id=? LIMIT 1", [guidelineId],
     )
-    versions.sort((a, b) => Number(b.id === defaultRows[0]?.versionId) - Number(a.id === defaultRows[0]?.versionId) || b.label.localeCompare(a.label))
+    versions.sort((a, b) => Number(b.id === defaultRows[0]?.versionId) - Number(a.id === defaultRows[0]?.versionId))
     const previousSummary = versions[0]
     if (!previousSummary) return { previous: undefined, source: undefined }
     const previous = await getDetails(connection, previousSummary.id)
