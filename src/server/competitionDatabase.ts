@@ -29,6 +29,12 @@ type StageRow = { stage: JudgingStage; stagePosition: number | null; advanceCoun
 type Access = { type: "ok"; organizationId: string } | { type: "unauthorized" | "forbidden" | "not-found" }
 
 const bool = (value: number | boolean | null | undefined) => value === true || value === 1
+const canonicalUuid = (value: string) => value.toLowerCase()
+const normalizeJudgingPanelWrite = (body: { name: string; judgeIds: string[]; siteId?: string | null }) => ({
+  ...body,
+  judgeIds: body.judgeIds.map(canonicalUuid),
+  siteId: body.siteId ? canonicalUuid(body.siteId) : null,
+})
 const compareUuid = (first: string, second: string) => {
   const asJavaUuidOrder = (value: string) => {
     const hex = value.replaceAll("-", "").toLowerCase()
@@ -1333,6 +1339,9 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
 }
 
 export const assignCompetitionJudgingPanel = async (actorId: string, competitionId: string, roundId: string, panelId: string) => {
+  competitionId = canonicalUuid(competitionId)
+  roundId = canonicalUuid(roundId)
+  panelId = canonicalUuid(panelId)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
@@ -1428,6 +1437,8 @@ export const assignCompetitionJudgingPanel = async (actorId: string, competition
 }
 
 export const createCompetitionJudgingPanel = async (actorId: string, competitionId: string, body: { name: string; judgeIds: string[]; siteId?: string | null }) => {
+  competitionId = canonicalUuid(competitionId)
+  body = normalizeJudgingPanelWrite(body)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
@@ -1491,6 +1502,9 @@ export const createCompetitionJudgingPanel = async (actorId: string, competition
 }
 
 export const updateCompetitionJudgingPanel = async (actorId: string, competitionId: string, panelId: string, body: { name: string; judgeIds: string[]; siteId?: string | null }) => {
+  competitionId = canonicalUuid(competitionId)
+  panelId = canonicalUuid(panelId)
+  body = normalizeJudgingPanelWrite(body)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
@@ -1972,6 +1986,8 @@ export const getPublishedRoundResultsPage = async (
 }
 
 export const deleteCompetitionJudgingPanel = async (actorId: string, competitionId: string, panelId: string) => {
+  competitionId = canonicalUuid(competitionId)
+  panelId = canonicalUuid(panelId)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
