@@ -134,7 +134,7 @@ export const getCurrentProfile = async (userId: string): Promise<Profile | undef
   profile.judge_qualifications = judgeQualifications
   const name = [profile.first_name, profile.middle_name, profile.last_name].filter(Boolean).join(" ").trim()
   return {
-    organizations: [...organizationsById.values()].sort((left, right) => left.name.localeCompare(right.name, "nb")).map((organization) => ({
+    organizations: [...organizationsById.values()].sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0).map((organization) => ({
       ...organization,
       roles: [...new Set(rolesByOrganization.get(organization.id) ?? [])],
     })),
