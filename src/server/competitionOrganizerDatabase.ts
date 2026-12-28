@@ -12,6 +12,17 @@ type CompetitionAccess = {
 }
 
 const isTrue = (value: number | boolean | null | undefined) => value === true || value === 1
+const compareUuid = (first: string, second: string) => {
+  const asJavaUuidOrder = (value: string) => {
+    const hex = value.replaceAll("-", "").toLowerCase()
+    const firstNibble = Number.parseInt(hex[0], 16) ^ 8
+    const secondNibble = Number.parseInt(hex[16], 16) ^ 8
+    return `${firstNibble.toString(16)}${hex.slice(1, 16)}${secondNibble.toString(16)}${hex.slice(17)}`
+  }
+  const left = asJavaUuidOrder(first)
+  const right = asJavaUuidOrder(second)
+  return left < right ? -1 : left > right ? 1 : 0
+}
 
 const authorizeCompetition = async (competitionId: string, actorId: string) => {
   const pool = databasePool()
@@ -64,7 +75,8 @@ export const getCompetitionOrganizers = async (competitionId: string, actorId: s
     "SELECT user_id AS userId FROM competition_organizers WHERE competition_id=? ORDER BY user_id", [competition.id],
   )
   return {
-    candidates: rows.map(({ id, name, active }) => ({ id, name, active: isTrue(active) })),
+    candidates: rows.sort((first, second) => first.name < second.name ? -1 : first.name > second.name ? 1 : compareUuid(first.id, second.id))
+      .map(({ id, name, active }) => ({ id, name, active: isTrue(active) })),
     selectedIds: selected.map(({ userId }) => userId),
   }
 }
