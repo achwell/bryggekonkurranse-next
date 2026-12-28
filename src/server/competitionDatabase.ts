@@ -2194,7 +2194,7 @@ const loadDetails = async (
     styleVersions: versions.map(({ versionId, guidelineId, guidelineName, versionLabel }) => ({
       guidelineId, guidelineName, versionId, versionLabel, categoryNumbers: restrictionMap.get(versionId) ?? [],
     })),
-    coOrganizerIds: organizers.map(({ userId }) => userId),
+    coOrganizerIds: organizers.map(({ userId }) => userId).sort(compareUuid),
     judgingStages: stage.judgingStages,
     preliminaryAdvances: stage.preliminaryAdvances,
     categoryFinalAdvances: stage.categoryFinalAdvances,
