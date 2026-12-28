@@ -77,7 +77,7 @@ export const getCompetitionOrganizers = async (competitionId: string, actorId: s
   return {
     candidates: rows.sort((first, second) => first.name < second.name ? -1 : first.name > second.name ? 1 : compareUuid(first.id, second.id))
       .map(({ id, name, active }) => ({ id, name, active: isTrue(active) })),
-    selectedIds: selected.map(({ userId }) => userId),
+    selectedIds: selected.map(({ userId }) => userId).sort(compareUuid),
   }
 }
 
