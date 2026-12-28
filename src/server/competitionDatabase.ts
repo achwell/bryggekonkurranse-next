@@ -1256,7 +1256,7 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
     ) : []
     const panelRows = await connection.query<Array<{ id: string; siteId: string | null; name: string; judgeId: string | null }>>(
       `SELECT p.id, p.site_id AS siteId, p.name, m.judge_id AS judgeId FROM judging_panels p
-       LEFT JOIN judging_panel_members m ON m.panel_id=p.id WHERE p.competition_id=? ORDER BY p.name, m.member_position`, [competitionId],
+       LEFT JOIN judging_panel_members m ON m.panel_id=p.id WHERE p.competition_id=? ORDER BY p.name, p.id, m.member_position`, [competitionId],
     )
     const judgeNameById = new Map(judgeRows.map(({ id, name }) => [id, name]))
     const entryById = new Map(entryRows.map((entry) => [entry.id, entry]))
