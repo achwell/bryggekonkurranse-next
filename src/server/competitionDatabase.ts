@@ -1238,7 +1238,8 @@ export const getCompetitionJudgingWorkspace = async (actorId: string, competitio
     const roundIds = roundRows.map(({ id }) => id)
     const placeholders = roundIds.map(() => "?").join(",")
     const roundEntries = roundIds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
-      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries WHERE round_id IN (${placeholders})`, roundIds,
+      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries
+       WHERE round_id IN (${placeholders}) ORDER BY round_id, entry_id`, roundIds,
     ) : []
     const panelSnapshot = roundIds.length ? await connection.query<Array<{ roundId: string; judgeId: string }>>(
       `SELECT round_id AS roundId, judge_id AS judgeId FROM judging_round_panel_members WHERE round_id IN (${placeholders}) ORDER BY member_position`, roundIds,
