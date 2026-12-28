@@ -2180,7 +2180,8 @@ const loadDetails = async (
   const restrictionMap = new Map<string, number[]>()
   for (const item of restrictions) restrictionMap.set(item.versionId, [...(restrictionMap.get(item.versionId) ?? []), item.categoryNumber])
   const defaultId = defaultRows[0]?.id
-  versions.sort((a, b) => Number(b.guidelineId === defaultId) - Number(a.guidelineId === defaultId) || a.guidelineName.localeCompare(b.guidelineName, "nb"))
+  versions.sort((a, b) => Number(b.guidelineId === defaultId) - Number(a.guidelineId === defaultId) ||
+    (a.guidelineName < b.guidelineName ? -1 : a.guidelineName > b.guidelineName ? 1 : 0))
   const stage = stageDetails(stages)
   return {
     organizationId: competition.organizationId,
