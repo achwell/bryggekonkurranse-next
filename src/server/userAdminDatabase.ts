@@ -2,6 +2,7 @@ import "server-only"
 
 import { databasePool } from "@/server/authDatabase"
 import { createLocalAccount, type NewAccountProfile } from "@/server/authDatabase"
+import { effectiveJudgeQualifications } from "@/server/judgeQualificationOrder"
 import type { AdminUser, JudgeQualification, OrganizationRole, Role } from "@/api/generated/types.gen"
 
 type UserRow = {
@@ -87,9 +88,7 @@ const mapAdminUsers = async (users: UserRow[]): Promise<AdminUser[]> => {
     const userOrganizations = [...(organizationsByUser.get(user.id)?.values() ?? [])]
     const isJudge = userOrganizations.some((organization) => organization.roles.includes("JUDGE"))
     let userQualifications = qualificationsByUser.get(user.id) ?? []
-    if (isJudge && userQualifications.filter((qualification) => qualification !== "NOT_CERTIFIED").length === 0) {
-      userQualifications = ["NOT_CERTIFIED"]
-    }
+    if (isJudge || userQualifications.length > 0) userQualifications = effectiveJudgeQualifications(userQualifications)
     const profile = {
       first_name: user.first_name,
       middle_name: user.middle_name,
