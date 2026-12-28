@@ -1158,15 +1158,16 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
         const currentById = new Map(current.map((entry) => [entry.id, entry]))
         const ids = missingRounds.map(({ id }) => id)
         const allReviewRows = await connection.query<Array<{
-          roundId: string; entryId: string; judgeId: string; score: number | null; feedback: string | null; sheet: string | null
+          id: string; roundId: string; entryId: string; judgeId: string; score: number | null; feedback: string | null; sheet: string | null
           reviewDate: string | Date | null; judgeName: string; judgeNumber: number | null
         }>>(
-          `SELECT a.round_id AS roundId, a.entry_id AS entryId, a.judge_id AS judgeId, a.score, a.feedback, a.sheet,
+          `SELECT a.id, a.round_id AS roundId, a.entry_id AS entryId, a.judge_id AS judgeId, a.score, a.feedback, a.sheet,
            a.review_date AS reviewDate, u.display_name AS judgeName, jn.judge_number AS judgeNumber
            FROM judging_assignments a JOIN app_users u ON u.id=a.judge_id
            LEFT JOIN competition_judge_numbers jn ON jn.competition_id=? AND jn.judge_id=a.judge_id
-           WHERE a.round_id IN (${ids.map(() => "?").join(",")}) AND a.score IS NOT NULL ORDER BY a.entry_id, a.id`, [competitionId, ...ids],
+           WHERE a.round_id IN (${ids.map(() => "?").join(",")}) AND a.score IS NOT NULL`, [competitionId, ...ids],
         )
+        allReviewRows.sort((first, second) => compareUuid(first.entryId, second.entryId) || compareUuid(first.id, second.id))
         const overallIds = missingRounds.filter(({ stage }) => stage === "OVERALL_FINAL").map(({ id }) => id)
         const overallEntries = overallIds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
           `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries
