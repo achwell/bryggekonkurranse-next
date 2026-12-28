@@ -1113,7 +1113,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
       a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
     ).map((group) => {
       const ranked = [...group.rows.values()].map((item) => ({ ...item, total: item.reviews.reduce((sum, review) => sum + review.score, 0) }))
-        .sort((a, b) => b.total * a.reviews.length - a.total * b.reviews.length || a.row.entryId.localeCompare(b.row.entryId))
+        .sort((a, b) => b.total * a.reviews.length - a.total * b.reviews.length || compareUuid(a.row.entryId, b.row.entryId))
       let rank = 0
       const rankedResults: RankedBeerResult[] = []
       const mine: OwnBeerResult[] = []
