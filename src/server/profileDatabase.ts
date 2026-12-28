@@ -3,6 +3,7 @@ import "server-only"
 import type { JudgeQualification, OrganizationRole, Profile, ProfileFields, ProfileFieldsRequest, Role } from "@/api/generated/types.gen"
 
 import { databasePool, isSessionAccountAuthorized } from "@/server/authDatabase"
+import { effectiveJudgeQualifications } from "@/server/judgeQualificationOrder"
 
 const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
 const qualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
@@ -125,8 +126,7 @@ export const getCurrentProfile = async (userId: string): Promise<Profile | undef
       "SELECT qualification FROM user_judge_qualifications WHERE user_id = ? ORDER BY qualification",
       [userId],
     )
-    judgeQualifications = qualificationRows.map(({ qualification }) => qualification).filter((value) => value !== "NOT_CERTIFIED")
-    if (judgeQualifications.length === 0) judgeQualifications = ["NOT_CERTIFIED"]
+    judgeQualifications = effectiveJudgeQualifications(qualificationRows.map(({ qualification }) => qualification))
   }
 
   const pictureSource = user.profile_picture_source === "CUSTOM" && user.profilePictureRevision ? "CUSTOM" : "NONE"
