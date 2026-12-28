@@ -836,7 +836,8 @@ export const previewCompetitionResults = async (actorId: string, competitionId: 
        ORDER BY CASE stage WHEN 'PRELIMINARY' THEN 0 WHEN 'CATEGORY_FINAL' THEN 1 WHEN 'OVERALL_FINAL' THEN 2 ELSE 3 END, name, id`, [competitionId],
     )
     const roundEntries = rounds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
-      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries WHERE round_id IN (${rounds.map(() => "?").join(",")})`, rounds.map(({ id }) => id),
+      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries
+       WHERE round_id IN (${rounds.map(() => "?").join(",")}) ORDER BY round_id, entry_id`, rounds.map(({ id }) => id),
     ) : []
     const assignments = rounds.length ? await connection.query<Array<{ roundId: string; entryId: string; judgeId: string; score: number | null }>>(
       `SELECT a.round_id AS roundId, a.entry_id AS entryId, a.judge_id AS judgeId, a.score FROM judging_assignments a
@@ -969,7 +970,8 @@ export const publishCompetitionResults = async (actorId: string, competitionId: 
     )
     const finalRoundIds = [...new Set(reviewRows.filter(({ stage }) => stage === "OVERALL_FINAL").map(({ roundId }) => roundId))]
     const finalEntries = finalRoundIds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
-      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries WHERE round_id IN (${finalRoundIds.map(() => "?").join(",")})`, finalRoundIds,
+      `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries
+       WHERE round_id IN (${finalRoundIds.map(() => "?").join(",")}) ORDER BY round_id, entry_id`, finalRoundIds,
     ) : []
     const categoryByEntry = new Map(allEntries.map((entry) => [entry.id, `${entry.versionId}:${entry.categoryNumber}`]))
     const categoriesByFinal = new Map<string, Set<string>>()
@@ -1160,7 +1162,8 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
         )
         const overallIds = missingRounds.filter(({ stage }) => stage === "OVERALL_FINAL").map(({ id }) => id)
         const overallEntries = overallIds.length ? await connection.query<Array<{ roundId: string; entryId: string }>>(
-          `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries WHERE round_id IN (${overallIds.map(() => "?").join(",")})`, overallIds,
+          `SELECT round_id AS roundId, entry_id AS entryId FROM judging_round_entries
+           WHERE round_id IN (${overallIds.map(() => "?").join(",")}) ORDER BY round_id, entry_id`, overallIds,
         ) : []
         const overallCategories = new Map<string, Set<string>>()
         for (const item of overallEntries) {
@@ -1792,7 +1795,7 @@ export const getClosedRoundEntryJudgeSheetData = async (actorId: string, competi
     let eligibleCategories = new Set([entryCategory])
     if (round.stage === "OVERALL_FINAL") {
       const roundEntryRows = await connection.query<Array<{ entryId: string }>>(
-        "SELECT entry_id AS entryId FROM judging_round_entries WHERE round_id=?", [roundId],
+        "SELECT entry_id AS entryId FROM judging_round_entries WHERE round_id=? ORDER BY entry_id", [roundId],
       )
       eligibleCategories = new Set(roundEntryRows.map(({ entryId: id }) => entries.find(({ id: entryId }) => entryId === id)).filter((candidate): candidate is (typeof entries)[number] => !!candidate).map(({ versionId, categoryNumber }) => `${versionId}:${categoryNumber}`))
     }
