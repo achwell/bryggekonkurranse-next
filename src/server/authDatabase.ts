@@ -185,7 +185,11 @@ export const createOrganizationWithAdmin = async (
   profile: NewAccountProfile,
   password: string,
   organization: NewOrganization,
-): Promise<"created" | "conflict"> => {
+): Promise<"created" | "conflict" | "invalid-qualifications"> => {
+  const qualifications = profile.judge_qualifications ?? []
+  const uniqueQualifications = new Set(qualifications)
+  if (qualifications.length > 5 || uniqueQualifications.size !== qualifications.length ||
+    uniqueQualifications.has("NOT_CERTIFIED") && uniqueQualifications.size > 1) return "invalid-qualifications"
   const salt = randomBytes(16)
   const derived = await derivePbkdf2(password, salt, iterations, keyLength, digest)
   const passwordHash = Buffer.concat([salt, derived]).toString("hex")
@@ -229,6 +233,12 @@ export const createOrganizationWithAdmin = async (
     await connection.query("INSERT INTO local_accounts (user_id, password_hash) VALUES (?, ?)", [userId, passwordHash])
     await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'BREWER')", [userId])
     if (isFirstUser) await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'MASTER')", [userId])
+    for (const qualification of qualifications) {
+      await connection.query(
+        "INSERT INTO user_judge_qualifications (user_id, qualification) VALUES (?, ?)",
+        [userId, qualification],
+      )
+    }
     await connection.query(
       "INSERT INTO organizations (id, name, organization_number, logo_data_url) VALUES (?, ?, ?, ?)",
       [organizationId, organization.name, organization.organizationNumber, organization.logoDataUrl],

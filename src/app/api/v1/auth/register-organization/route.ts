@@ -19,6 +19,7 @@ const normalizedProfile = (profile: OrganizationRegistrationWritable["account"][
     phone: profile.phone?.trim() ?? "",
     email: profile.email?.trim().toLowerCase() ?? "",
     brewery_name: profile.brewery_name?.trim() || null,
+    judge_qualifications: profile.judge_qualifications ?? [],
   }
   const valid =
     fields.first_name.length > 0 && fields.first_name.length <= 100 && (fields.middle_name?.length ?? 0) <= 100 &&
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await createOrganizationWithAdmin(profile, password, { name, organizationNumber, logoDataUrl })
-    return new Response(null, { status: result === "created" ? 201 : 409, headers: noStore })
+    return new Response(null, { status: result === "created" ? 201 : result === "invalid-qualifications" ? 400 : 409, headers: noStore })
   } catch (error) {
     console.error("Next.js organization registration failed", error)
     return new Response(null, { status: 503, headers: noStore })
