@@ -12,7 +12,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 const entryWriteSchema = zBeerEntryWrite.extend({
   styleId: zBeerEntryWrite.shape.styleId.refine((value) => uuid.test(value)),
-  fieldValues: z.record(z.uuid(), z.string().nullable()).optional(),
+  fieldValues: z.record(z.uuid(), z.string().nullable()).refine((values) => Object.keys(values).length <= 30).optional(),
 })
 
 export async function PUT(request: NextRequest, context: Context) {
