@@ -22,6 +22,15 @@ type UserRow = {
 }
 
 const enabled = (value: number | boolean) => value === true || value === 1
+const javaUuidOrderSql = (column: string) => {
+  const hex = `REPLACE(LOWER(${column}), '-', '')`
+  const signedNibble = (position: number) => `CASE SUBSTRING(${hex}, ${position}, 1)
+    WHEN '0' THEN '8' WHEN '1' THEN '9' WHEN '2' THEN 'a' WHEN '3' THEN 'b'
+    WHEN '4' THEN 'c' WHEN '5' THEN 'd' WHEN '6' THEN 'e' WHEN '7' THEN 'f'
+    WHEN '8' THEN '0' WHEN '9' THEN '1' WHEN 'a' THEN '2' WHEN 'b' THEN '3'
+    WHEN 'c' THEN '4' WHEN 'd' THEN '5' WHEN 'e' THEN '6' WHEN 'f' THEN '7' END`
+  return `CONCAT(${signedNibble(1)}, SUBSTRING(${hex}, 2, 15), ${signedNibble(17)}, SUBSTRING(${hex}, 18, 15))`
+}
 const judgeQualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
 const roles = new Set<Role>(["BREWER", "MASTER"])
 const organizationRoles = new Set<OrganizationRole>(["ADMIN", "ORGANIZER", "JUDGE"])
@@ -157,7 +166,7 @@ export const listAdminUsersPage = async (query: {
     `SELECT u.id, u.display_name AS displayName, u.first_name, u.middle_name, u.last_name, u.address, u.zip,
        u.city, u.phone, u.email, u.brewery_name, u.judge_active AS judgeActive, u.locked
      FROM local_accounts la JOIN app_users u ON u.id=la.user_id WHERE ${where}
-     ORDER BY ${sortColumn} ${direction}, u.id LIMIT ? OFFSET ?`,
+     ORDER BY ${sortColumn} ${direction}, ${javaUuidOrderSql("u.id")} ASC LIMIT ? OFFSET ?`,
     [...params, size, page * size],
   )
   return { items: await mapAdminUsers(userRows), page, size, totalItems, totalPages: Math.ceil(totalItems / size) }
