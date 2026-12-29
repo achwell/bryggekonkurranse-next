@@ -49,6 +49,15 @@ const compareUuid = (first: string, second: string) => {
 }
 const sortPublishedRows = <T extends { rank: number; entryId: string }>(rows: T[]) =>
   rows.sort((first, second) => first.rank - second.rank || compareUuid(first.entryId, second.entryId))
+const javaUuidOrderSql = (column: string) => {
+  const hex = `REPLACE(LOWER(${column}), '-', '')`
+  const signedNibble = (position: number) => `CASE SUBSTRING(${hex}, ${position}, 1)
+    WHEN '0' THEN '8' WHEN '1' THEN '9' WHEN '2' THEN 'a' WHEN '3' THEN 'b'
+    WHEN '4' THEN 'c' WHEN '5' THEN 'd' WHEN '6' THEN 'e' WHEN '7' THEN 'f'
+    WHEN '8' THEN '0' WHEN '9' THEN '1' WHEN 'a' THEN '2' WHEN 'b' THEN '3'
+    WHEN 'c' THEN '4' WHEN 'd' THEN '5' WHEN 'e' THEN '6' WHEN 'f' THEN '7' END`
+  return `CONCAT(${signedNibble(1)}, SUBSTRING(${hex}, 2, 15), ${signedNibble(17)}, SUBSTRING(${hex}, 18, 15))`
+}
 const actorSessionAllowed = async (
   connection: Awaited<ReturnType<ReturnType<typeof databasePool>["getConnection"]>>,
   actorId: string,
@@ -1898,7 +1907,7 @@ export const getPublishedCompetitionResultsPage = async (
        review_count AS reviewCount, judging_stage AS judgingStage, style_id AS styleId, style_version_id AS versionId,
        guideline_name AS guidelineName, version_label AS versionLabel, category_number AS categoryNumber,
        category_name AS categoryName, style_code AS code, style_name AS styleName
-       FROM competition_result_rows WHERE ${where} ORDER BY ${sortColumn} ${sortDirection}, entry_id ASC LIMIT ? OFFSET ?`,
+       FROM competition_result_rows WHERE ${where} ORDER BY ${sortColumn} ${sortDirection}, ${javaUuidOrderSql("entry_id")} ASC LIMIT ? OFFSET ?`,
       [publications[0].id, search, search, search, search, size, page * size],
     )
     return {
