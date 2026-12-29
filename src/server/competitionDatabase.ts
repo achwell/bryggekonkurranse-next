@@ -1970,7 +1970,10 @@ export const getPublishedRoundResultsPage = async (
     )
     const totalItems = Number(countRows[0]?.total ?? 0)
     const scoreDirection = sort === "score" ? (descending ? "DESC" : "ASC") : (descending ? "ASC" : "DESC")
-    const orderBy = sort === "name" ? `r.entry_name ${descending ? "DESC" : "ASC"}, r.entry_id ASC` : `AVG(rv.score) ${scoreDirection}, r.entry_id ASC`
+    const resultIdOrder = `${javaUuidOrderSql("r.entry_id")} ASC`
+    const orderBy = sort === "name"
+      ? `r.entry_name ${descending ? "DESC" : "ASC"}, ${resultIdOrder}`
+      : `AVG(rv.score) ${scoreDirection}, ${resultIdOrder}`
     const results = await connection.query<Array<{
       entryId: string; rank: number; name: string; breweryName: string | null; averageScore: number
       reviewCount: number; styleId: string; versionId: string; guidelineName: string; versionLabel: string
