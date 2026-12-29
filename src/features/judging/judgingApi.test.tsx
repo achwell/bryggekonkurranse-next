@@ -3,7 +3,7 @@ import { cleanup, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client"
+import { getJudgingWorkspace } from "@/api/client"
 import { client } from "@/api/generated/client.gen"
 import { createQueryClient } from "@/app/queryClient"
 
@@ -17,7 +17,7 @@ import {
 
 vi.mock("@/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/client")>()
-  return { ...actual, getJudgingWorkspace: vi.fn(), listJudgeAssignments: vi.fn() }
+  return { ...actual, getJudgingWorkspace: vi.fn() }
 })
 
 afterEach(() => {
@@ -36,13 +36,12 @@ const createWrapper = () => {
 describe("judging TanStack queries", () => {
   beforeEach(() => {
     vi.mocked(getJudgingWorkspace).mockReset()
-    vi.mocked(listJudgeAssignments).mockReset()
   })
 
   it("loads the workspace and assignment list under competition scoped keys", async () => {
     const workspace = { judges: [], sites: [], entries: [], panels: [], rounds: [] }
     vi.mocked(getJudgingWorkspace).mockResolvedValue({ data: workspace } as never)
-    vi.mocked(listJudgeAssignments).mockResolvedValue({ data: [{ id: "assignment-1" }] } as never)
+    const get = vi.spyOn(client, "get").mockResolvedValue({ data: { items: [{ id: "assignment-1" }] } } as never)
     const { queryClient, wrapper } = createWrapper()
     const result = renderHook(
       () => ({
@@ -58,9 +57,12 @@ describe("judging TanStack queries", () => {
     expect(getJudgingWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({ path: { competitionId: "competition-1" }, cache: "no-store" }),
     )
-    expect(listJudgeAssignments).toHaveBeenCalledWith(
-      expect.objectContaining({ path: { competitionId: "competition-1" }, cache: "no-store" }),
-    )
+    expect(get).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/v1/competitions/{competitionId}/judge-assignments/page",
+      path: { competitionId: "competition-1" },
+      query: { page: 0, size: 100, sort: "name", direction: "asc", search: "" },
+      cache: "no-store",
+    }))
   })
 
   it("loads paginated assignments with parameter specific keys and request options", async () => {

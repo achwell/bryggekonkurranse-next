@@ -1,6 +1,6 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query"
 
-import { getJudgingWorkspace, listJudgeAssignments } from "@/api/client"
+import { getJudgingWorkspace } from "@/api/client"
 import { client } from "@/api/generated/client.gen"
 import type { JudgeAssignment, PagedList } from "@/types"
 
@@ -41,13 +41,15 @@ export const useJudgeAssignmentsQuery = (competitionId: string, enabled = Boolea
     queryKey: judgingQueryKeys.assignments(competitionId),
     enabled,
     queryFn: async ({ signal }) => {
-      const { data } = await listJudgeAssignments({
+      const response = await client.get({
+        url: "/api/v1/competitions/{competitionId}/judge-assignments/page",
         path: { competitionId },
+        query: { page: 0, size: 100, sort: "name", direction: "asc", search: "" },
         cache: "no-store",
         signal,
         throwOnError: true,
       })
-      return data
+      return (response.data as PagedList<JudgeAssignment>).items
     },
   })
 
