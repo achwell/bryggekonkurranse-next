@@ -7,8 +7,10 @@ export const dynamic = "force-dynamic"
 type Context = { params: Promise<{ id: string }> }
 const noStore = { "Cache-Control": "no-store" }
 const integer = (value: string | null, fallback: number) => {
-  const parsed = Number.parseInt(value ?? "", 10)
-  return Number.isFinite(parsed) ? parsed : fallback
+  if (value === null) return fallback
+  if (!/^[+-]?\d+$/u.test(value)) return undefined
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed >= -2147483648 && parsed <= 2147483647 ? parsed : undefined
 }
 
 export async function GET(request: NextRequest, context: Context) {
@@ -19,10 +21,13 @@ export async function GET(request: NextRequest, context: Context) {
     return new Response(null, { status: 400, headers: noStore })
   }
   const query = request.nextUrl.searchParams
+  const requestedPage = integer(query.get("page"), 0)
+  const requestedSize = integer(query.get("size"), 25)
+  if (requestedPage === undefined || requestedSize === undefined) return new Response(null, { status: 400, headers: noStore })
   try {
     const result = await listMyCompetitionEntriesPage(actorId, id, {
-      page: Math.max(0, integer(query.get("page"), 0)),
-      size: Math.min(100, Math.max(1, integer(query.get("size"), 25))),
+      page: Math.max(0, requestedPage),
+      size: Math.min(100, Math.max(1, requestedSize)),
       search: query.get("search") ?? "",
       sort: query.get("sort") ?? "name",
       direction: query.get("direction") ?? "asc",
