@@ -738,10 +738,11 @@ export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, compe
     const page = Math.max(0, Math.trunc(options.page))
     const order = options.direction.toLowerCase() === "desc" ? "DESC" : "ASC"
     const orderBy = options.sort === "entryId" ? "e.id" : "e.name"
+    const tieBreaker = options.sort === "entryId" ? "e.id ASC" : `${javaUuidOrderSql("a.id")} ASC`
     const idRows = await connection.query<Array<{ id: string }>>(
       `SELECT a.id FROM judging_assignments a JOIN beer_entries e ON e.id=a.entry_id JOIN judging_rounds r ON r.id=a.round_id
        JOIN beer_styles assigned_style ON assigned_style.id=e.style_id JOIN style_categories assigned_category ON assigned_category.id=assigned_style.category_id
-       WHERE ${where} ORDER BY ${orderBy} ${order}, e.id ASC LIMIT ? OFFSET ?`, [...params, size, page * size],
+       WHERE ${where} ORDER BY ${orderBy} ${order}, ${tieBreaker} LIMIT ? OFFSET ?`, [...params, size, page * size],
     )
     const ids = idRows.map(({ id }) => id)
     if (!ids.length) return { items: [], page, size, totalItems, totalPages: Math.ceil(totalItems / size) } satisfies PagedList<JudgeAssignment>
