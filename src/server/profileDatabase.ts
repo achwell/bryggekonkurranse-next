@@ -4,7 +4,7 @@ import type { JudgeQualification, OrganizationRole, Profile, ProfileFields, Prof
 
 import { databasePool, isSessionAccountAuthorized } from "@/server/authDatabase"
 import { effectiveJudgeQualifications } from "@/server/judgeQualificationOrder"
-import { DEMO_ORGANIZATION_ID } from "@/server/demoTenantBoundary"
+import { isDemoOrganization } from "@/server/demoTenantBoundary"
 
 const qualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
 
@@ -99,14 +99,19 @@ export const getCurrentProfile = async (userId: string): Promise<Profile | undef
 
   const roles = roleRows.map(({ role }) => role)
   const master = roles.includes("MASTER")
-  const hasNonDemoMembership = [...organizationsById.keys()].some((id) => id !== DEMO_ORGANIZATION_ID)
-  if (hasNonDemoMembership) organizationsById.delete(DEMO_ORGANIZATION_ID)
+  const hasNonDemoMembership = [...organizationsById.keys()].some((id) => !isDemoOrganization(id))
+  if (hasNonDemoMembership) {
+    for (const id of organizationsById.keys()) {
+      if (isDemoOrganization(id)) organizationsById.delete(id)
+    }
+  }
   if (master) {
     const allOrganizations = await pool.query<OrganizationRow[]>(
       "SELECT id, name, organization_number AS organizationNumber, logo_data_url AS logoDataUrl FROM organizations ORDER BY name",
     )
     for (const organization of allOrganizations) {
-      if (!organizationsById.has(organization.id) && !(hasNonDemoMembership && organization.id === DEMO_ORGANIZATION_ID)) {
+      const alreadyMapped = [...organizationsById.keys()].some((id) => id.toLowerCase() === organization.id.toLowerCase())
+      if (!alreadyMapped && !(hasNonDemoMembership && isDemoOrganization(organization.id))) {
         organizationsById.set(organization.id, organization)
       }
     }
