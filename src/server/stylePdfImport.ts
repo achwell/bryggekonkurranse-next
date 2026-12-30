@@ -1,7 +1,7 @@
 import "server-only"
 
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
-import type { BeverageType, BeerStyleData, StyleCategoryData, StyleProfileData, StyleVersionWrite, StyleVitalsData } from "@/api/generated/types.gen"
+import type { BeverageType, BeerStyleData, StyleProfileData, StyleVersionWrite, StyleVitalsData } from "@/api/generated/types.gen"
 
 type PdfPageText = { text: string; pages: number }
 const para = (value: string) => value.replace(/(?<=\w)-\s*\n\s*(?=\p{Ll})/gu, "-").replace(/\s+/gu, " ").trim()

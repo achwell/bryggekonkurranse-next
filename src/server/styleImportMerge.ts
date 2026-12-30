@@ -63,7 +63,7 @@ export const reviewStyleImport = (
     const incomingProfile = style.profile ?? {}
     const profile = Object.fromEntries(profileKeys.map((field) => [field, mergeText(categoryNumber, style, field,
       baselineProfile[field], parsedProfile[field], localProfile[field], incomingProfile[field])])) as NonNullable<BeerStyleData["profile"]>
-    const vitals = { ...(style.vitals ?? {}) } as NonNullable<BeerStyleData["vitals"]>
+    const vitals = { ...style.vitals } as NonNullable<BeerStyleData["vitals"]>
     const baselineVitals = baseline.vitals ?? {}
     const parsedVitals = parsed.vitals ?? {}
     const localVitals = local.vitals ?? {}

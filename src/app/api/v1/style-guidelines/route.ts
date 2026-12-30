@@ -6,7 +6,6 @@ import { getStyleGuidelineAccess, listStyleGuidelines, saveStyleGuideline } from
 
 export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "no-store" }
-const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 export async function GET(request: NextRequest) {
   const actorId = getAuthenticatedUserId(request)
