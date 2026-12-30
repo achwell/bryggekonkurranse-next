@@ -10,7 +10,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 export async function PUT(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const csrf = request.cookies.get("brygge_csrf")?.value
   if (!csrf || csrf !== request.headers.get("x-csrf-token")) return new Response(null, { status: 403, headers: noStore })
@@ -36,7 +36,7 @@ export async function PUT(request: NextRequest, context: Context) {
 }
 
 export async function DELETE(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const csrf = request.cookies.get("brygge_csrf")?.value
   if (!csrf || csrf !== request.headers.get("x-csrf-token")) return new Response(null, { status: 403, headers: noStore })

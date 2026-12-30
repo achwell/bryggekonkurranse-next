@@ -9,7 +9,7 @@ export const runtime = "nodejs"
 const noStore = { "Cache-Control": "no-store" }
 
 export async function GET(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   try {
     const image = await getSelectedProfilePicture(userId)
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   const csrfCookie = request.cookies.get("brygge_csrf")?.value
   const csrfHeader = request.headers.get("x-csrf-token")

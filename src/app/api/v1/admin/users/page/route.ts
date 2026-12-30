@@ -12,7 +12,7 @@ const integer = (value: string | null, fallback: number) => {
 }
 
 export async function GET(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   try {
     if (!(await isSessionAccountAuthorized(userId))) return new Response(null, { status: 401, headers: noStore })

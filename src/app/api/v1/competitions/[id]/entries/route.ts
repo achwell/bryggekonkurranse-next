@@ -15,7 +15,7 @@ const entryWriteSchema = zBeerEntryWrite.extend({
 })
 
 export async function GET(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const { id } = await context.params
   if (!uuid.test(id)) return new Response(null, { status: 400, headers: noStore })
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, context: Context) {
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const cookie = request.cookies.get("brygge_csrf")?.value
   const csrf = request.headers.get("x-csrf-token")

@@ -1,7 +1,7 @@
 import "server-only"
 
 import mariadb, { type Pool } from "mariadb"
-import { pbkdf2, randomBytes, timingSafeEqual, randomUUID } from "node:crypto"
+import { createHash, pbkdf2, randomBytes, timingSafeEqual, randomUUID } from "node:crypto"
 import { promisify } from "node:util"
 
 import type { JudgeQualification } from "@/api/generated/types.gen"
@@ -10,6 +10,7 @@ const derivePbkdf2 = promisify(pbkdf2)
 const iterations = 310_000
 const keyLength = 32
 const digest = "sha256"
+const springPbkdf2EncoderId = "{pbkdf2@SpringSecurity_v5_8}"
 
 type AccountCredentials = {
   userId: string
@@ -44,22 +45,27 @@ export const databasePool = () => {
   return pool
 }
 
-export const isSessionAccountAuthorized = async (userId: string) => {
+export const isSessionAccountAuthorized = async (userId: string, credentialStamp?: string) => {
   const rows = await databasePool().query<Array<{
     locked: number | boolean
     master: number | boolean
     hasMembership: number | boolean
     hasUnlockedMembership: number | boolean
+    passwordHash: string
   }>>(
-    `SELECT u.locked, EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
+    `SELECT u.locked, la.password_hash AS passwordHash,
+       EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='MASTER') AS master,
        EXISTS(SELECT 1 FROM organization_memberships m WHERE m.user_id=u.id) AS hasMembership,
        EXISTS(SELECT 1 FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id
               WHERE m.user_id=u.id AND o.locked=FALSE) AS hasUnlockedMembership
-     FROM app_users u WHERE u.id=? LIMIT 1`, [userId],
+     FROM app_users u JOIN local_accounts la ON la.user_id=u.id WHERE u.id=? LIMIT 1`, [userId],
   )
   const actor = rows[0]
   const truthy = (value: number | boolean) => value === true || value === 1
-  return !!actor && !truthy(actor.locked) &&
+  const currentCredentialStamp = actor
+    ? createHash("sha256").update(actor.passwordHash, "utf8").digest("hex")
+    : undefined
+  return !!actor && !truthy(actor.locked) && (!credentialStamp || credentialStamp === currentCredentialStamp) &&
     (truthy(actor.master) || !truthy(actor.hasMembership) || truthy(actor.hasUnlockedMembership))
 }
 
@@ -82,8 +88,11 @@ const lookupCredentials = async (normalizedEmail: string) => {
 }
 
 const passwordMatches = async (password: string, stored: string) => {
-  if (!/^[\da-f]{96}$/iu.test(stored)) return false
-  const decoded = Buffer.from(stored, "hex")
+  // Spring's delegating encoder prefixes the same v5_8 PBKDF2 hex payload
+  // that older accounts store without a prefix.
+  const encoded = stored.startsWith(springPbkdf2EncoderId) ? stored.slice(springPbkdf2EncoderId.length) : stored
+  if (!/^[\da-f]{96}$/iu.test(encoded)) return false
+  const decoded = Buffer.from(encoded, "hex")
   if (decoded.length !== 48) return false
   const salt = decoded.subarray(0, 16)
   const expected = decoded.subarray(16)
@@ -103,7 +112,10 @@ export const authenticateLocalAccount = async (email: string, password: string) 
     (!isTrue(account.isMaster) && isTrue(account.hasMembership) && !isTrue(account.hasUnlockedMembership))
   if (disabled) return undefined
 
-  return account.userId
+  return {
+    userId: account.userId,
+    credentialStamp: createHash("sha256").update(account.passwordHash, "utf8").digest("hex"),
+  }
 }
 
 export type NewAccountProfile = {

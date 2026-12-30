@@ -16,7 +16,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 const getAuthorization = async (request: NextRequest, organizationId: string) => {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return { status: 401 as const }
   if (!(await isSessionAccountAuthorized(userId))) return { status: 401 as const }
   const access = await organizationMembershipAccess(organizationId, userId)

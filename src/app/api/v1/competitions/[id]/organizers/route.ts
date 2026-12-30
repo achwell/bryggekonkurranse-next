@@ -10,7 +10,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 export async function GET(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const { id } = await context.params
   if (!uuidPattern.test(id)) return new Response(null, { status: 400, headers: noStore })
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, context: Context) {
 }
 
 export async function PUT(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const cookie = request.cookies.get("brygge_csrf")?.value
   const csrf = request.headers.get("x-csrf-token")

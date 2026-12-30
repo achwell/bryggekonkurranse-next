@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "no-store" }
 
 export async function GET(request: NextRequest) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   try {
     const access = await getStyleGuidelineAccess(actorId)
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const csrfCookie = request.cookies.get("brygge_csrf")?.value
   const csrfHeader = request.headers.get("x-csrf-token")

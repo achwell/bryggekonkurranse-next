@@ -15,7 +15,7 @@ const integer = (value: string | null, fallback: number) => {
 }
 
 export async function GET(request: NextRequest) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const query = request.nextUrl.searchParams
   const rawOrganizationId = query.get("organizationId")

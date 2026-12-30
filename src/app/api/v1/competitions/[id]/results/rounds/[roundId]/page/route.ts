@@ -9,7 +9,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 export async function GET(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const { id, roundId } = await context.params
   if (!uuid.test(id) || !uuid.test(roundId)) return new Response(null, { status: 400, headers: noStore })

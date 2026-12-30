@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "no-store" }
 
 const authorized = async (request: NextRequest) => {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return { status: 401 as const }
   if (!(await isSessionAccountAuthorized(userId))) return { status: 401 as const }
   return (await isUserAdministrator(userId)) ? { status: 200 as const } : { status: 403 as const }
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (access.status !== 200) return new Response(null, { status: access.status, headers: noStore })
   try {
     const { listAdminUsers } = await import("@/server/userAdminDatabase")
-    return Response.json(await listAdminUsers(getAuthenticatedUserId(request)!), { headers: noStore })
+    return Response.json(await listAdminUsers((await getAuthenticatedUserId(request))!), { headers: noStore })
   } catch (error) {
     console.error("Next.js admin user listing failed", error)
     return new Response(null, { status: 503, headers: noStore })
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       first_name: profile.first_name!.trim(), middle_name: profile.middle_name?.trim() || null, last_name: profile.last_name!.trim(),
       address: profile.address!.trim(), zip: profile.zip!.trim(), city: profile.city!.trim(), phone: profile.phone!.trim(), email: profile.email!.trim().toLowerCase(),
       brewery_name: profile.brewery_name?.trim() || null,
-    }, parsed.data.password, getAuthenticatedUserId(request)!, organizationId)
+    }, parsed.data.password, (await getAuthenticatedUserId(request))!, organizationId)
     if (result === "forbidden") return new Response(null, { status: 403, headers: noStore })
     if (result === "organization-required") return new Response(null, { status: 400, headers: noStore })
     return result === "created" ? new Response(null, { status: 201, headers: noStore }) : new Response(null, { status: 409, headers: noStore })
