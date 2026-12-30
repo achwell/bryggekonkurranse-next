@@ -7,6 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "db:migrate": "node scripts/migrate-database.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src vitest.config.ts",
     "jobs:reset-demo-data": "node scripts/reset-demo-data.mjs",

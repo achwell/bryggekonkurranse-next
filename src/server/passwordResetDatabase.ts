@@ -1,14 +1,13 @@
 import "server-only"
 
-import { createHash, pbkdf2, randomBytes } from "node:crypto"
-import { promisify } from "node:util"
+import { createHash, randomBytes } from "node:crypto"
 import nodemailer from "nodemailer"
 
 import norwegianCatalog from "@/i18n/catalog.nb.json"
 import englishCatalog from "@/i18n/catalog.en.json"
-import { databasePool } from "@/server/authDatabase"
+import { databasePool, encodePassword } from "@/server/authDatabase"
+import { incrementMetric } from "@/server/metrics"
 
-const derivePbkdf2 = promisify(pbkdf2)
 const resetLifetimeMs = 30 * 60 * 1000
 const requestCooldownMs = 2 * 60 * 1000
 
@@ -93,8 +92,10 @@ export const requestPasswordReset = async (address: string, language: "nb" | "en
         subject: resetMessages.backendPasswordResetEmailSubject,
         text: body,
       })
+      incrementMetric("app_email_delivery_total", { operation: "password_reset", outcome: "sent" })
     } catch {
       // Spring treats delivery failures as best-effort after recording the token.
+      incrementMetric("app_email_delivery_total", { operation: "password_reset", outcome: "failed" })
     }
   }
   return "accepted" as const
@@ -119,9 +120,7 @@ export const confirmPasswordReset = async (token: string, password: string) => {
       await connection.rollback()
       return "invalid" as const
     }
-    const salt = randomBytes(16)
-    const derived = await derivePbkdf2(password, salt, 310_000, 32, "sha256")
-    const passwordHash = Buffer.concat([salt, derived]).toString("hex")
+    const passwordHash = await encodePassword(password)
     await connection.query(
       "UPDATE local_accounts SET password_hash=?, reset_token_hash=NULL, reset_requested_at=NULL, reset_email=NULL WHERE user_id=?",
       [passwordHash, account.userId],

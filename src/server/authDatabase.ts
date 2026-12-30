@@ -2,9 +2,11 @@ import "server-only"
 
 import mariadb, { type Pool } from "mariadb"
 import { createHash, pbkdf2, randomBytes, timingSafeEqual, randomUUID } from "node:crypto"
+import { performance } from "node:perf_hooks"
 import { promisify } from "node:util"
 
 import type { JudgeQualification } from "@/api/generated/types.gen"
+import { incrementMetric, observePasswordHashSeconds } from "@/server/metrics"
 
 const derivePbkdf2 = promisify(pbkdf2)
 const iterations = 310_000
@@ -100,11 +102,28 @@ const passwordMatches = async (password: string, stored: string) => {
   return timingSafeEqual(expected, actual)
 }
 
+export const encodePassword = async (password: string) => {
+  const startedAt = performance.now()
+  try {
+    const salt = randomBytes(16)
+    const derived = await derivePbkdf2(password, salt, iterations, keyLength, digest)
+    return `${springPbkdf2EncoderId}${Buffer.concat([salt, derived]).toString("hex")}`
+  } finally {
+    observePasswordHashSeconds("encode", (performance.now() - startedAt) / 1000)
+  }
+}
+
 export const authenticateLocalAccount = async (email: string, password: string) => {
   const account = await lookupCredentials(email.trim().toLowerCase())
   if (!account) return undefined
 
-  const passwordMatchesAccount = await passwordMatches(password, account.passwordHash)
+  const matchStartedAt = performance.now()
+  let passwordMatchesAccount: boolean
+  try {
+    passwordMatchesAccount = await passwordMatches(password, account.passwordHash)
+  } finally {
+    observePasswordHashSeconds("matches", (performance.now() - matchStartedAt) / 1000)
+  }
   if (!passwordMatchesAccount) return undefined
 
   const disabled =
@@ -112,9 +131,35 @@ export const authenticateLocalAccount = async (email: string, password: string) 
     (!isTrue(account.isMaster) && isTrue(account.hasMembership) && !isTrue(account.hasUnlockedMembership))
   if (disabled) return undefined
 
+  let passwordHash = account.passwordHash
+  if (!passwordHash.startsWith(springPbkdf2EncoderId)) {
+    const upgradedHash = await encodePassword(password)
+    const connection = await databasePool().getConnection()
+    try {
+      await connection.beginTransaction()
+      const currentRows = await connection.query<Array<{ passwordHash: string }>>(
+        "SELECT password_hash AS passwordHash FROM local_accounts WHERE user_id=? LIMIT 1 FOR UPDATE",
+        [account.userId],
+      )
+      if (currentRows[0]?.passwordHash !== passwordHash) {
+        await connection.rollback()
+        return undefined
+      }
+      await connection.query("UPDATE local_accounts SET password_hash=? WHERE user_id=?", [upgradedHash, account.userId])
+      await connection.commit()
+      passwordHash = upgradedHash
+      incrementMetric("app_security_password_hash_upgrades_total", { to: "pbkdf2_v5_8" })
+    } catch (error) {
+      await connection.rollback()
+      throw error
+    } finally {
+      connection.release()
+    }
+  }
+
   return {
     userId: account.userId,
-    credentialStamp: createHash("sha256").update(account.passwordHash, "utf8").digest("hex"),
+    credentialStamp: createHash("sha256").update(passwordHash, "utf8").digest("hex"),
   }
 }
 
@@ -142,9 +187,7 @@ export const createLocalAccount = async (
     qualifications.length > 5 || uniqueQualifications.size !== qualifications.length ||
     (uniqueQualifications.has("NOT_CERTIFIED") && uniqueQualifications.size > 1)
   ) return "invalid-qualifications"
-  const salt = randomBytes(16)
-  const derived = await derivePbkdf2(password, salt, iterations, keyLength, digest)
-  const passwordHash = Buffer.concat([salt, derived]).toString("hex")
+  const passwordHash = await encodePassword(password)
   const userId = randomUUID()
   const connection = await databasePool().getConnection()
   try {
