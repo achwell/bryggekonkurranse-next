@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (access.status !== 200) return new Response(null, { status: access.status, headers: noStore })
   try {
     const { listAdminUsers } = await import("@/server/userAdminDatabase")
-    return Response.json(await listAdminUsers(), { headers: noStore })
+    return Response.json(await listAdminUsers(getAuthenticatedUserId(request)!), { headers: noStore })
   } catch (error) {
     console.error("Next.js admin user listing failed", error)
     return new Response(null, { status: 503, headers: noStore })
@@ -42,11 +42,17 @@ export async function POST(request: NextRequest) {
     return new Response(null, { status: 400, headers: noStore })
   }
   try {
+    const organizationId = request.nextUrl.searchParams.get("organizationId") ?? undefined
+    if (organizationId && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(organizationId)) {
+      return new Response(null, { status: 400, headers: noStore })
+    }
     const result = await createAdminUser({
       first_name: profile.first_name!.trim(), middle_name: profile.middle_name?.trim() || null, last_name: profile.last_name!.trim(),
       address: profile.address!.trim(), zip: profile.zip!.trim(), city: profile.city!.trim(), phone: profile.phone!.trim(), email: profile.email!.trim().toLowerCase(),
       brewery_name: profile.brewery_name?.trim() || null,
-    }, parsed.data.password)
+    }, parsed.data.password, getAuthenticatedUserId(request)!, organizationId)
+    if (result === "forbidden") return new Response(null, { status: 403, headers: noStore })
+    if (result === "organization-required") return new Response(null, { status: 400, headers: noStore })
     return result === "created" ? new Response(null, { status: 201, headers: noStore }) : new Response(null, { status: 409, headers: noStore })
   } catch (error) {
     console.error("Next.js admin user creation failed", error)

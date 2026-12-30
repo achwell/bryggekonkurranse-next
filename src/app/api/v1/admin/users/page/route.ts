@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
       roles: search.get("roles") ?? "",
       sort: search.get("sort") ?? "displayName",
       direction: search.get("direction") ?? "asc",
-    }), { headers: noStore })
+    }, userId), { headers: noStore })
   } catch (error) {
     console.error("Next.js paginated admin user listing failed", error)
     return new Response(null, { status: 503, headers: noStore })

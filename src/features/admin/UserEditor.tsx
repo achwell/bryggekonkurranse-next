@@ -103,6 +103,7 @@ export const UserEditor = ({ user, onSaved, onCancel, onAccessLost, organization
         })
       } else {
         await createMutation.mutateAsync({
+          query: organizationId ? { organizationId } : undefined,
           body: { password, profile },
           throwOnError: true,
         })

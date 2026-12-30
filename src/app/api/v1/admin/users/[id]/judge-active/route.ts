@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server"
 import { zJudgeActiveWrite } from "@/api/generated/zod.gen"
 import { getAuthenticatedUserId } from "@/server/backendSession"
 import { isSessionAccountAuthorized } from "@/server/authDatabase"
-import { isUserAdministrator, setAdminJudgeActive } from "@/server/userAdminDatabase"
+import { canManageAdminUser, isUserAdministrator, setAdminJudgeActive } from "@/server/userAdminDatabase"
 
 export const dynamic = "force-dynamic"
 type Context = { params: Promise<{ id: string }> }
@@ -21,11 +21,13 @@ export async function PUT(request: NextRequest, context: Context) {
     if (!cookie || cookie !== csrf) return new Response(null, { status: 403, headers: noStore })
     const { id } = await context.params
     if (!uuidPattern.test(id)) return new Response(null, { status: 400, headers: noStore })
+    if (!(await canManageAdminUser(actorId, id))) return new Response(null, { status: 403, headers: noStore })
     let body: unknown
     try { body = await request.json() } catch { return new Response(null, { status: 400, headers: noStore }) }
     const parsed = zJudgeActiveWrite.safeParse(body)
     if (!parsed.success) return new Response(null, { status: 400, headers: noStore })
-    const outcome = await setAdminJudgeActive(id, parsed.data.active)
+    const outcome = await setAdminJudgeActive(id, parsed.data.active, actorId)
+    if (outcome === "forbidden") return new Response(null, { status: 403, headers: noStore })
     if (outcome === "not-found") return new Response(null, { status: 404, headers: noStore })
     if (outcome === "not-judge") return new Response(null, { status: 409, headers: noStore })
     return new Response(null, { status: 204, headers: noStore })
