@@ -413,7 +413,7 @@ export const zOrganizationMembershipWrite = z.object({
 export const zOrganizationWrite = z.object({
     name: z.string().min(0).max(160),
     organizationNumber: z.string().regex(/^[0-9]{9}$/),
-    logoDataUrl: z.string().min(0).max(2800000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/]+={0,2}$/).nullish()
+    logoDataUrl: z.string().min(0).max(2800000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/).nullish()
 });
 
 export const zOrganizationView = z.object({

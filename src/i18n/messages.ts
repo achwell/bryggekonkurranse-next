@@ -3,7 +3,7 @@ import { manifest } from "./manifest"
 
 export type MessageKey = keyof typeof manifest
 
-type TranslationArgs<K extends MessageKey> = [] | [values: Record<string, string | number>]
+type TranslationArgs = [] | [values: Record<string, string | number>]
 
 const catalogs: Partial<Record<Language, Record<string, string>>> = {}
 
@@ -36,7 +36,7 @@ export const loadMessages = async (language: Language) => {
   installMessages(language, await response.json())
 }
 
-export const t = <K extends MessageKey>(key: K, ...args: TranslationArgs<K>): string => {
+export const t = <K extends MessageKey>(key: K, ...args: TranslationArgs): string => {
   const message = catalogs[getLanguage()]?.[key]
   if (message === undefined) throw new Error(`Missing translation: ${getLanguage()}.${key}`)
   const values: Record<string, string | number> | undefined = args[0]
