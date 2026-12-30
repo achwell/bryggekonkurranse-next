@@ -82,6 +82,24 @@ describe("organization scoped admin user database access", () => {
     );
   });
 
+  it("caps the admin user page index before calculating the database offset", async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes("AS master")) return [{ locked: false, master: false }];
+      if (sql.includes("SELECT DISTINCT om.organization_id")) return [{ id: ownOrganizationId }];
+      if (sql.includes("COUNT(*)")) return [{ totalItems: 0 }];
+      return [];
+    });
+
+    const result = await listAdminUsersPage(
+      { page: 10_001, size: 25, search: "", roles: "", sort: "displayName", direction: "asc" },
+      actorId,
+    );
+
+    expect(result.page).toBe(10_000);
+    const listCall = query.mock.calls.find(([sql]) => String(sql).includes("LIMIT ? OFFSET ?"));
+    expect(listCall?.[1]).toEqual(expect.arrayContaining([25, 250_000]));
+  });
+
   it("rejects creating an account in a different organization and assigns an allowed account to the actor's organization", async () => {
     query.mockImplementation(async (sql: string) => {
       if (sql.includes("AS master")) return [{ locked: false, master: false }];

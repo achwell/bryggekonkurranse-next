@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import type { ClosedRoundResults, CompetitionArchiveAccess, CompetitionDetails, CompetitionResultsPreview, CompetitionStatus, CompetitionWrite, JudgingPanel, JudgingRound, JudgingRoundInfo, JudgingRoundWrite, JudgingSite, JudgingStage, JudgingWorkspace, OrganizerAssignment, OwnBeerResult, PublishedCompetitionResults, PublishedJudgeReview, PublishedRoundResults, RankedBeerResult } from "@/api/generated/types.gen"
 import type { CompletedJudgeSheet, EntryFieldValue, JudgeAssignment, JudgeQualification } from "@/api/generated/types.gen"
 import { databasePool } from "@/server/authDatabase"
+import { normalizePageIndex } from "@/server/listPage"
 import type { PagedList } from "@/types"
 
 type DbCompetition = {
@@ -737,7 +738,7 @@ export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, compe
     )
     const totalItems = Number(counts[0]?.total ?? 0)
     const size = Math.max(1, Math.min(100, Math.trunc(options.size)))
-    const page = Math.max(0, Math.trunc(options.page))
+    const page = normalizePageIndex(options.page)
     const order = options.direction.toLowerCase() === "desc" ? "DESC" : "ASC"
     const orderBy = options.sort === "entryId" ? "e.id" : "e.name"
     const tieBreaker = options.sort === "entryId" ? "e.id ASC" : `${javaUuidOrderSql("a.id")} ASC`
@@ -1474,18 +1475,16 @@ export const createCompetitionJudgingPanel = async (actorId: string, competition
     ) : []
     if (judges.length !== judgeIds.length || judges.some(({ active }) => !bool(active))) { await connection.rollback(); return "invalid" as const }
     let siteId = body.siteId ?? null
-    let siteName = ""
     if (siteId) {
       const sites = await connection.query<Array<{ name: string }>>(
         "SELECT name FROM judging_sites WHERE id=? AND competition_id=? LIMIT 1 FOR UPDATE", [siteId, competitionId],
       )
       if (!sites.length) { await connection.rollback(); return "not-found" as const }
-      siteName = sites[0].name
     } else {
       const sites = await connection.query<Array<{ id: string; name: string }>>(
         "SELECT id, name FROM judging_sites WHERE competition_id=? ORDER BY name, id", [competitionId],
       )
-      if (sites.length) { siteId = sites[0].id; siteName = sites[0].name }
+      if (sites.length) { siteId = sites[0].id }
       else {
         const candidates = await connection.query<Array<{ versionId: string; categoryNumber: number; name: string }>>(
           `SELECT c.version_id AS versionId, c.category_number AS categoryNumber, sc.name FROM competition_style_categories c
@@ -1495,7 +1494,6 @@ export const createCompetitionJudgingPanel = async (actorId: string, competition
         const candidate = candidates[0]
         if (!candidate) { await connection.rollback(); return "invalid" as const }
         siteId = randomUUID()
-        siteName = candidate.name
         await connection.query("INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) VALUES (?, ?, ?, ?, ?)",
           [siteId, competitionId, candidate.versionId, candidate.categoryNumber, candidate.name])
         for (const judgeId of judgeIds) await connection.query("INSERT INTO judging_site_judges (site_id, judge_id) VALUES (?, ?)", [siteId, judgeId])
@@ -1884,7 +1882,7 @@ export const getPublishedCompetitionResultsPage = async (
     }
     const requestedPage = Number.isFinite(request.page) ? Math.trunc(request.page!) : 0
     const requestedSize = Number.isFinite(request.size) ? Math.trunc(request.size!) : 25
-    const page = Math.max(0, requestedPage)
+    const page = normalizePageIndex(requestedPage)
     const size = Math.min(100, Math.max(1, requestedSize))
     const search = (request.search ?? "").trim()
     const sort = ["rank", "name", "score"].includes(request.sort ?? "") ? request.sort! : "rank"
@@ -1958,7 +1956,7 @@ export const getPublishedRoundResultsPage = async (
     }
     const requestedPage = Number.isFinite(request.page) ? Math.trunc(request.page!) : 0
     const requestedSize = Number.isFinite(request.size) ? Math.trunc(request.size!) : 25
-    const page = Math.max(0, requestedPage)
+    const page = normalizePageIndex(requestedPage)
     const size = Math.min(100, Math.max(1, requestedSize))
     const search = (request.search ?? "").trim()
     const sort = ["rank", "name", "score"].includes(request.sort ?? "") ? request.sort! : "rank"
@@ -2272,6 +2270,7 @@ export const listCompetitionPage = async (actorId: string, options: {
   sort: string
   direction: string
 }) => {
+  const page = normalizePageIndex(options.page)
   const connection = await databasePool().getConnection()
   try {
     const actors = await connection.query<Array<{ id: string; locked: number | boolean }>>(
@@ -2318,7 +2317,7 @@ export const listCompetitionPage = async (actorId: string, options: {
     const ids = await connection.query<Array<{ id: string }>>(
       `SELECT c.id FROM competitions c LEFT JOIN organizations o ON o.id=c.organization_id WHERE ${where}
        ORDER BY ${sortColumn} ${sortDirection}, c.id ASC LIMIT ? OFFSET ?`,
-      [...values, options.size, options.page * options.size],
+      [...values, options.size, page * options.size],
     )
     const items: CompetitionDetails[] = []
     for (const { id } of ids) {
@@ -2327,7 +2326,7 @@ export const listCompetitionPage = async (actorId: string, options: {
     }
     return {
       items,
-      page: options.page,
+      page,
       size: options.size,
       totalItems,
       totalPages: Math.ceil(totalItems / options.size),
