@@ -81,6 +81,8 @@ const validLocalDate = (value: string) => {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 const allStages: JudgingStage[] = ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"]
+const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
+const isDemoOrganization = (organizationId: string | null) => organizationId?.toLowerCase() === demoOrganizationId
 const isCompetitionStatus = (value: string): value is CompetitionStatus =>
   value === "PLANNING" || value === "REGISTRATION" || value === "JUDGING" || value === "COMPLETED" || value === "ARCHIVED"
 
@@ -2554,6 +2556,9 @@ export const createCompetition = async (actorId: string, write: CompetitionWrite
     if (write.copyFromCompetitionId) {
       const sourceAccess = await manageCompetition(connection, actorId, write.copyFromCompetitionId)
       if (sourceAccess.type !== "ok") { await connection.rollback(); return sourceAccess.type }
+      if (isDemoOrganization(sourceAccess.competition.organizationId) !== isDemoOrganization(org.organizationId)) {
+        await connection.rollback(); return "forbidden" as const
+      }
       source = await sourceSelection(connection, write.copyFromCompetitionId)
     }
     const stageSettings = source
@@ -2627,6 +2632,9 @@ export const updateCompetition = async (actorId: string, competitionId: string, 
     const current = managed.competition
     const organization = await resolveOrganization(connection, actorId, write.organizationId)
     if (organization.type !== "ok") { await connection.rollback(); return organization.type }
+    if (isDemoOrganization(current.organizationId) !== isDemoOrganization(organization.organizationId)) {
+      await connection.rollback(); return "forbidden" as const
+    }
     if (!isCompetitionStatus(write.status)) { await connection.rollback(); return "invalid" as const }
     const stageRows = await loadStageRows(connection, competitionId)
     const oldStages = stageDetails(stageRows)
