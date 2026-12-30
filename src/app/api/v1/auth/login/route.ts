@@ -20,17 +20,17 @@ export async function POST(request: NextRequest) {
   const password = form.get("password")
   if (!email || !password) return new Response(null, { status: 400 })
 
-  let userId: string | undefined
+  let account: Awaited<ReturnType<typeof authenticateLocalAccount>>
   try {
-    userId = await authenticateLocalAccount(email, password)
+    account = await authenticateLocalAccount(email, password)
   } catch (error) {
     console.error("Next.js local account authentication failed", error)
     return new Response(null, { status: 503 })
   }
-  if (!userId) return new Response(null, { status: 401 })
+  if (!account) return new Response(null, { status: 401 })
 
   return new Response(null, {
     status: 204,
-    headers: { "Cache-Control": "no-store", "Set-Cookie": nextSessionCookieHeader(userId, isSecureRequest(request)) },
+    headers: { "Cache-Control": "no-store", "Set-Cookie": nextSessionCookieHeader(account.userId, account.credentialStamp, isSecureRequest(request)) },
   })
 }

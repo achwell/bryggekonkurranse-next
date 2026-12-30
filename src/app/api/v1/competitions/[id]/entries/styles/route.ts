@@ -8,7 +8,7 @@ type Context = { params: Promise<{ id: string }> }
 const noStore = { "Cache-Control": "no-store" }
 
 export async function GET(request: NextRequest, context: Context) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const { id } = await context.params
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(id)) {

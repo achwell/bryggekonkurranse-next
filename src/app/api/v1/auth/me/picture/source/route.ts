@@ -6,7 +6,7 @@ import { chooseProfilePicture } from "@/server/profilePictureDatabase"
 export const dynamic = "force-dynamic"
 
 export async function PUT(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } })
   const csrfCookie = request.cookies.get("brygge_csrf")?.value
   const csrfHeader = request.headers.get("x-csrf-token")

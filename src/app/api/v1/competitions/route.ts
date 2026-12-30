@@ -15,7 +15,7 @@ const competitionWriteSchema = zCompetitionWrite.extend({
 })
 
 export async function GET(request: NextRequest) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const organizationId = request.nextUrl.searchParams.get("organizationId")
   if (organizationId && !compatibleUuid.safeParse(organizationId).success) {
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const actorId = getAuthenticatedUserId(request)
+  const actorId = await getAuthenticatedUserId(request)
   if (!actorId) return new Response(null, { status: 401, headers: noStore })
   const cookie = request.cookies.get("brygge_csrf")?.value
   const csrf = request.headers.get("x-csrf-token")

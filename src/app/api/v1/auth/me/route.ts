@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"
 const unauthorized = () => new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } })
 
 export async function GET(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return unauthorized()
   try {
     const profile = await getCurrentProfile(userId)
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return unauthorized()
   const csrfCookie = request.cookies.get("brygge_csrf")?.value
   const csrfHeader = request.headers.get("x-csrf-token")

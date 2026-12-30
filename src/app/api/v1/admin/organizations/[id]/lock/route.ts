@@ -11,7 +11,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 export async function PUT(request: NextRequest, context: Context) {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return new Response(null, { status: 401, headers: noStore })
   if (!(await isSessionAccountAuthorized(userId))) return new Response(null, { status: 401, headers: noStore })
   if (!(await isMasterUser(userId))) return new Response(null, { status: 403, headers: noStore })

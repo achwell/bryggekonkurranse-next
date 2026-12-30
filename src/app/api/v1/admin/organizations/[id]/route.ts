@@ -12,7 +12,7 @@ const noStore = { "Cache-Control": "no-store" }
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu
 
 const authorize = async (request: NextRequest) => {
-  const userId = getAuthenticatedUserId(request)
+  const userId = await getAuthenticatedUserId(request)
   if (!userId) return 401
   if (!(await isSessionAccountAuthorized(userId))) return 401
   return (await isMasterUser(userId)) ? 200 : 403
