@@ -1,6 +1,7 @@
 import "server-only"
 
 import { databasePool } from "@/server/authDatabase"
+import { userMatchesTenant } from "@/server/demoTenantBoundary"
 import type { CompetitionOrganizers } from "@/api/generated/types.gen"
 
 type CompetitionAccess = {
@@ -47,6 +48,7 @@ const authorizeCompetition = async (competitionId: string, actorId: string) => {
   if (!competition || !competition.organizationId) return { type: "not-found" as const }
   const master = isTrue(actor.master)
   if (!master && isTrue(competition.organizationLocked)) return { type: "not-found" as const }
+  if (!master && !userMatchesTenant(actorId, competition.organizationId)) return { type: "not-found" as const }
   if (!master) {
     const membership = await pool.query<Array<{ id: string }>>(
       `SELECT user_id AS id FROM organization_memberships
@@ -111,6 +113,7 @@ export const replaceCompetitionOrganizers = async (
     if (!competition || !competition.organizationId) { await connection.rollback(); return "not-found" }
     const master = isTrue(actor.master)
     if (!master && isTrue(competition.organizationLocked)) { await connection.rollback(); return "not-found" }
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) { await connection.rollback(); return "not-found" }
     if (!master) {
       const membership = await connection.query<Array<{ user_id: string }>>(
         "SELECT user_id FROM organization_memberships WHERE user_id=? AND organization_id=? AND role IN ('ADMIN','ORGANIZER') LIMIT 1",
