@@ -3,6 +3,7 @@ import "server-only"
 import { databasePool } from "@/server/authDatabase"
 import { createLocalAccount, type NewAccountProfile } from "@/server/authDatabase"
 import { effectiveJudgeQualifications } from "@/server/judgeQualificationOrder"
+import { normalizePageIndex } from "@/server/listPage"
 import type { AdminUser, JudgeQualification, OrganizationRole, Role } from "@/api/generated/types.gen"
 
 type UserRow = {
@@ -193,7 +194,7 @@ export const listAdminUsersPage = async (query: {
   direction: string
 }, actorId: string) => {
   const scope = await getAdminUserScope(actorId)
-  const page = Math.max(0, Math.trunc(query.page))
+  const page = normalizePageIndex(query.page)
   const size = Math.min(100, Math.max(1, Math.trunc(query.size)))
   if (!scope || (!scope.master && scope.organizationIds.length === 0)) {
     return { items: [], page, size, totalItems: 0, totalPages: 0 }

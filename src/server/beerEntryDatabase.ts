@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import type { BaseStyleChoice, BeerEntryDetails, BeerEntryWrite, EntryFieldOptions, EntryFieldValue, EntryStyleOption, StyleEntryField } from "@/api/generated/types.gen"
 import { databasePool } from "@/server/authDatabase"
+import { normalizePageIndex } from "@/server/listPage"
 import type { PagedList } from "@/types"
 import { syncCompetitionJudgingSites } from "@/server/competitionDatabase"
 
@@ -412,6 +413,7 @@ export const listMyCompetitionEntriesPage = async (actorId: string, competitionI
   sort: string
   direction: string
 }) => {
+  const page = normalizePageIndex(options.page)
   const connection = await databasePool().getConnection()
   try {
     const actors = await connection.query<Array<{ id: string; locked: number | boolean; isBrewer: number | boolean; isMaster: number | boolean }>>(
@@ -438,10 +440,10 @@ export const listMyCompetitionEntriesPage = async (actorId: string, competitionI
       `SELECT e.id FROM beer_entries e JOIN beer_styles s ON s.id=e.style_id
        WHERE e.competition_id=? AND e.brewer_id=? AND LOWER(e.name) LIKE LOWER(?)
        ORDER BY ${sortColumn} ${direction}, e.id ASC LIMIT ? OFFSET ?`,
-      [...values, options.size, options.page * options.size],
+      [...values, options.size, page * options.size],
     )
     const ids = rows.map(({ id }) => id)
-    if (ids.length === 0) return { items: [], page: options.page, size: options.size, totalItems, totalPages: Math.ceil(totalItems / options.size) } satisfies PagedList<BeerEntryDetails>
+    if (ids.length === 0) return { items: [], page, size: options.size, totalItems, totalPages: Math.ceil(totalItems / options.size) } satisfies PagedList<BeerEntryDetails>
     const placeholders = ids.map(() => "?").join(",")
     const entries = await connection.query<EntryRow[]>(
       `SELECT e.id, e.name, e.description, e.style_id AS styleId, e.style_version_id AS versionId,
@@ -508,7 +510,7 @@ export const listMyCompetitionEntriesPage = async (actorId: string, competitionI
     }
     return {
       items: ids.map((id) => byId.get(id)).filter((item): item is BeerEntryDetails => item !== undefined),
-      page: options.page,
+      page,
       size: options.size,
       totalItems,
       totalPages: Math.ceil(totalItems / options.size),
