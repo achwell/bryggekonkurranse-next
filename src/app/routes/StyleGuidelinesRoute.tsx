@@ -9,7 +9,7 @@ export const Component = () => {
 
   return profile ? (
     <StyleGuidelines
-      isAdmin={profile.roles.includes("MASTER") || profile.organizations.some((org) => org.roles.includes("ADMIN"))}
+      isAdmin={profile.roles.includes("MASTER")}
       refreshSession={refreshSession}
     />
   ) : (

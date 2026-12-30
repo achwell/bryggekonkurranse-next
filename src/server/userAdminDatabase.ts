@@ -34,17 +34,63 @@ const javaUuidOrderSql = (column: string) => {
 const judgeQualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
 const roles = new Set<Role>(["BREWER", "MASTER"])
 const organizationRoles = new Set<OrganizationRole>(["ADMIN", "ORGANIZER", "JUDGE"])
+const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
+
+type AdminUserScope = { master: boolean; organizationIds: string[] }
+
+const getAdminUserScope = async (userId: string): Promise<AdminUserScope | undefined> => {
+  const pool = databasePool()
+  const actors = await pool.query<Array<{ locked: number | boolean; master: number | boolean }>>(
+    `SELECT u.locked, EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role='MASTER') AS master
+     FROM app_users u WHERE u.id=? LIMIT 1`, [userId],
+  )
+  const actor = actors[0]
+  if (!actor || enabled(actor.locked)) return undefined
+  const master = enabled(actor.master)
+  if (master) return { master, organizationIds: [] }
+  const memberships = await pool.query<Array<{ id: string }>>(
+    `SELECT DISTINCT om.organization_id AS id FROM organization_memberships om
+     JOIN organizations o ON o.id=om.organization_id
+     WHERE om.user_id=? AND om.role='ADMIN' AND o.locked=FALSE`, [userId],
+  )
+  const organizationIds = memberships.map(({ id }) => id)
+  const isDemoFixture = userId.toLowerCase().startsWith("e1000000-0000-4000-8000-")
+  if (organizationIds.some((id) => (id.toLowerCase() === demoOrganizationId) !== isDemoFixture)) {
+    return { master, organizationIds: [] }
+  }
+  return { master, organizationIds }
+}
+
+const managedUserPredicate = (scope: AdminUserScope, userAlias = "u") => {
+  if (scope.master) return { sql: "1=1", params: [] as unknown[] }
+  if (scope.organizationIds.length === 0) return { sql: "1=0", params: [] as unknown[] }
+  const ids = scope.organizationIds.map(() => "?").join(",")
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM user_roles managed_role WHERE managed_role.user_id=${userAlias}.id AND managed_role.role='MASTER')
+      AND EXISTS (SELECT 1 FROM organization_memberships managed_membership
+        WHERE managed_membership.user_id=${userAlias}.id AND managed_membership.organization_id IN (${ids}))
+      AND NOT EXISTS (SELECT 1 FROM organization_memberships outside_membership
+        JOIN organizations outside_organization ON outside_organization.id=outside_membership.organization_id
+        WHERE outside_membership.user_id=${userAlias}.id
+          AND (outside_membership.organization_id NOT IN (${ids}) OR outside_organization.locked=TRUE))`,
+    params: [...scope.organizationIds, ...scope.organizationIds],
+  }
+}
 
 export const isUserAdministrator = async (userId: string) => {
-  const rows = await databasePool().query<Array<{ allowed: number | boolean; locked: number | boolean }>>(
-    `SELECT u.locked, (
-       EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = 'MASTER') OR
-       EXISTS(SELECT 1 FROM organization_memberships om JOIN organizations o ON o.id = om.organization_id
-              WHERE om.user_id = u.id AND om.role = 'ADMIN' AND o.locked = FALSE)
-     ) AS allowed FROM app_users u WHERE u.id = ? LIMIT 1`,
-    [userId],
+  const scope = await getAdminUserScope(userId)
+  return Boolean(scope && (scope.master || scope.organizationIds.length > 0))
+}
+
+export const canManageAdminUser = async (actorId: string, targetId: string) => {
+  const scope = await getAdminUserScope(actorId)
+  if (!scope) return false
+  const predicate = managedUserPredicate(scope)
+  const rows = await databasePool().query<Array<{ id: string }>>(
+    `SELECT u.id FROM app_users u JOIN local_accounts la ON la.user_id=u.id
+     WHERE u.id=? AND ${predicate.sql} LIMIT 1`, [targetId, ...predicate.params],
   )
-  return Boolean(rows[0] && !enabled(rows[0].locked) && enabled(rows[0].allowed))
+  return rows.length > 0
 }
 
 const mapAdminUsers = async (users: UserRow[]): Promise<AdminUser[]> => {
@@ -124,11 +170,16 @@ const mapAdminUsers = async (users: UserRow[]): Promise<AdminUser[]> => {
   })
 }
 
-export const listAdminUsers = async () => {
+export const listAdminUsers = async (actorId: string) => {
+  const scope = await getAdminUserScope(actorId)
+  if (!scope || (!scope.master && scope.organizationIds.length === 0)) return []
+  const predicate = managedUserPredicate(scope)
   const users = await databasePool().query<UserRow[]>(
     `SELECT u.id, u.display_name AS displayName, u.first_name, u.middle_name, u.last_name, u.address, u.zip,
        u.city, u.phone, u.email, u.brewery_name, u.judge_active AS judgeActive, u.locked
-     FROM local_accounts la JOIN app_users u ON u.id = la.user_id ORDER BY u.display_name, u.id`,
+     FROM local_accounts la JOIN app_users u ON u.id = la.user_id WHERE ${predicate.sql}
+     ORDER BY u.display_name, u.id LIMIT 100`,
+    predicate.params,
   )
   return mapAdminUsers(users)
 }
@@ -140,9 +191,13 @@ export const listAdminUsersPage = async (query: {
   roles: string
   sort: string
   direction: string
-}) => {
+}, actorId: string) => {
+  const scope = await getAdminUserScope(actorId)
   const page = Math.max(0, Math.trunc(query.page))
   const size = Math.min(100, Math.max(1, Math.trunc(query.size)))
+  if (!scope || (!scope.master && scope.organizationIds.length === 0)) {
+    return { items: [], page, size, totalItems: 0, totalPages: 0 }
+  }
   if (query.roles.trim() === "ingen") return { items: [], page, size, totalItems: 0, totalPages: 0 }
   const roleValues = query.roles.split(",").map((role) => role.trim()).filter((role): role is Role => roles.has(role as Role))
   const orgRoleValues = query.roles.split(",").map((role) => role.trim()).filter((role): role is OrganizationRole => organizationRoles.has(role as OrganizationRole))
@@ -151,11 +206,12 @@ export const listAdminUsersPage = async (query: {
   const searchPattern = `%${search}%`
   const direction = query.direction.toLowerCase() === "desc" ? "DESC" : "ASC"
   const sortColumn = query.sort === "email" ? "u.email" : "u.display_name"
-  const where = `(? = '' OR LOWER(u.display_name) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR
+  const managed = managedUserPredicate(scope)
+  const where = `${managed.sql} AND (? = '' OR LOWER(u.display_name) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR
     LOWER(COALESCE(u.first_name, '')) LIKE ? OR LOWER(COALESCE(u.last_name, '')) LIKE ?)
     AND (? = 0 OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role IN (${roleValues.map(() => "?").join(",") || "'BREWER'"}))
       OR EXISTS (SELECT 1 FROM organization_memberships om WHERE om.user_id=u.id AND om.role IN (${orgRoleValues.map(() => "?").join(",") || "'ADMIN'"})))`
-  const params: unknown[] = [search, searchPattern, searchPattern, searchPattern, searchPattern, selectedCount, ...roleValues, ...orgRoleValues]
+  const params: unknown[] = [...managed.params, search, searchPattern, searchPattern, searchPattern, searchPattern, selectedCount, ...roleValues, ...orgRoleValues]
   const pool = databasePool()
   const countRows = await pool.query<Array<{ totalItems: number | bigint }>>(
     `SELECT COUNT(*) AS totalItems FROM local_accounts la JOIN app_users u ON u.id=la.user_id WHERE ${where}`,
@@ -172,14 +228,38 @@ export const listAdminUsersPage = async (query: {
   return { items: await mapAdminUsers(userRows), page, size, totalItems, totalPages: Math.ceil(totalItems / size) }
 }
 
-export const createAdminUser = (profile: NewAccountProfile, password: string) => createLocalAccount(profile, password)
+export const createAdminUser = async (
+  profile: NewAccountProfile,
+  password: string,
+  actorId: string,
+  organizationId?: string,
+) => {
+  const scope = await getAdminUserScope(actorId)
+  if (!scope || (!scope.master && scope.organizationIds.length === 0)) return "forbidden" as const
+  const targetOrganizationId = organizationId ??
+    (!scope.master && scope.organizationIds.length === 1 ? scope.organizationIds[0] : undefined)
+  if (!scope.master && !targetOrganizationId) return "organization-required" as const
+  if (targetOrganizationId && (targetOrganizationId.toLowerCase() === demoOrganizationId ||
+    (!scope.master && !scope.organizationIds.includes(targetOrganizationId)))) return "forbidden" as const
+  if (scope.master && targetOrganizationId) {
+    const organizations = await databasePool().query<Array<{ id: string }>>(
+      "SELECT id FROM organizations WHERE id=? AND locked=FALSE LIMIT 1", [targetOrganizationId],
+    )
+    if (organizations.length === 0) return "forbidden" as const
+  }
+  return createLocalAccount(profile, password, targetOrganizationId)
+}
 
 export const updateAdminUser = async (
   userId: string,
+  actorId: string,
   profile: NewAccountProfile,
   submittedRoles: Role[],
   submittedQualifications: JudgeQualification[],
 ) => {
+  const scope = await getAdminUserScope(actorId)
+  if (!scope) return "forbidden" as const
+  const managed = managedUserPredicate(scope)
   if (submittedRoles.length === 0 || submittedRoles.length > 4 || submittedRoles.some((role) => role !== "BREWER")) return "invalid" as const
   if (submittedQualifications.length > 5 || submittedQualifications.some((item) => !judgeQualifications.has(item))) return "invalid" as const
   const fields = {
@@ -203,7 +283,7 @@ export const updateAdminUser = async (
     await connection.beginTransaction()
     const rows = await connection.query<Array<{ id: string; email: string | null; isJudge: number | boolean }>>(
       `SELECT u.id, u.email, EXISTS(SELECT 1 FROM organization_memberships om WHERE om.user_id=u.id AND om.role='JUDGE') AS isJudge
-       FROM app_users u JOIN local_accounts la ON la.user_id=u.id WHERE u.id=? FOR UPDATE`, [userId],
+       FROM app_users u JOIN local_accounts la ON la.user_id=u.id WHERE u.id=? AND ${managed.sql} FOR UPDATE`, [userId, ...managed.params],
     )
     const current = rows[0]
     if (!current) { await connection.rollback(); return "not-found" as const }
@@ -245,13 +325,16 @@ export const updateAdminUser = async (
   }
 }
 
-export const setAdminJudgeActive = async (userId: string, active: boolean) => {
+export const setAdminJudgeActive = async (userId: string, active: boolean, actorId: string) => {
+  const scope = await getAdminUserScope(actorId)
+  if (!scope) return "forbidden" as const
+  const managed = managedUserPredicate(scope)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
     const rows = await connection.query<Array<{ id: string; isJudge: number | boolean }>>(
       `SELECT u.id, EXISTS(SELECT 1 FROM organization_memberships om WHERE om.user_id=u.id AND om.role='JUDGE') AS isJudge
-       FROM app_users u WHERE u.id=? FOR UPDATE`, [userId],
+       FROM app_users u WHERE u.id=? AND ${managed.sql} FOR UPDATE`, [userId, ...managed.params],
     )
     if (!rows[0]) { await connection.rollback(); return "not-found" as const }
     if (!enabled(rows[0].isJudge)) { await connection.rollback(); return "not-judge" as const }
@@ -276,11 +359,15 @@ export const setAdminUserLocked = async (userId: string, locked: boolean, actorI
 
 export const deleteAdminUser = async (userId: string, actorId: string) => {
   if (userId === actorId) return "self" as const
+  const scope = await getAdminUserScope(actorId)
+  if (!scope) return "forbidden" as const
+  const managed = managedUserPredicate(scope)
   const connection = await databasePool().getConnection()
   try {
     await connection.beginTransaction()
     const rows = await connection.query<Array<{ id: string }>>(
-      "SELECT u.id FROM app_users u JOIN local_accounts la ON la.user_id=u.id WHERE u.id=? FOR UPDATE", [userId],
+      `SELECT u.id FROM app_users u JOIN local_accounts la ON la.user_id=u.id
+       WHERE u.id=? AND ${managed.sql} FOR UPDATE`, [userId, ...managed.params],
     )
     if (rows.length === 0) { await connection.rollback(); return "not-found" as const }
     await connection.query("DELETE FROM local_accounts WHERE user_id=?", [userId])

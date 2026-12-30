@@ -1858,7 +1858,9 @@ export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 export type CreateUserData = {
     body: RegistrationWritable;
     path?: never;
-    query?: never;
+    query?: {
+        organizationId?: string;
+    };
     url: '/api/v1/admin/users';
 };
 

@@ -21,7 +21,9 @@ const authorized = async (actorId: string, write: boolean): Promise<Access> => {
   if (!actor) return "unauthorized"
   const truthy = (value: number | boolean) => value === true || value === 1
   if (truthy(actor.locked)) return "unauthorized"
-  if (write && !truthy(actor.master) && !truthy(actor.admin)) return "forbidden"
+  // The style guideline catalog is global, so organization administrators must
+  // not be able to change it through the Next API routes.
+  if (write && !truthy(actor.master)) return "forbidden"
   return "ok"
 }
 

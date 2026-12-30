@@ -122,6 +122,7 @@ export type NewAccountProfile = {
 export const createLocalAccount = async (
   profile: NewAccountProfile,
   password: string,
+  organizationId?: string,
 ): Promise<"created" | "email-conflict" | "invalid-qualifications"> => {
   const qualifications = profile.judge_qualifications ?? []
   const uniqueQualifications = new Set(qualifications)
@@ -162,6 +163,12 @@ export const createLocalAccount = async (
     await connection.query("INSERT INTO local_accounts (user_id, password_hash) VALUES (?, ?)", [userId, passwordHash])
     await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'BREWER')", [userId])
     if (isFirstUser) await connection.query("INSERT INTO user_roles (user_id, role) VALUES (?, 'MASTER')", [userId])
+    if (organizationId) {
+      await connection.query(
+        "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, NULL)",
+        [randomUUID(), organizationId, userId],
+      )
+    }
     for (const qualification of qualifications) {
       await connection.query(
         "INSERT INTO user_judge_qualifications (user_id, qualification) VALUES (?, ?)",
