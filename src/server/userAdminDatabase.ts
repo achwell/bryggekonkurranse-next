@@ -4,6 +4,7 @@ import { databasePool } from "@/server/authDatabase"
 import { createLocalAccount, type NewAccountProfile } from "@/server/authDatabase"
 import { effectiveJudgeQualifications } from "@/server/judgeQualificationOrder"
 import { normalizePageIndex } from "@/server/listPage"
+import { isDemoOrganization, userMatchesTenant } from "@/server/demoTenantBoundary"
 import type { AdminUser, JudgeQualification, OrganizationRole, Role } from "@/api/generated/types.gen"
 
 type UserRow = {
@@ -35,7 +36,6 @@ const javaUuidOrderSql = (column: string) => {
 const judgeQualifications = new Set<JudgeQualification>(["NORBRYGG", "BJCP", "SHBF", "OTHER", "NOT_CERTIFIED"])
 const roles = new Set<Role>(["BREWER", "MASTER"])
 const organizationRoles = new Set<OrganizationRole>(["ADMIN", "ORGANIZER", "JUDGE"])
-const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
 
 type AdminUserScope = { master: boolean; organizationIds: string[] }
 
@@ -55,8 +55,7 @@ const getAdminUserScope = async (userId: string): Promise<AdminUserScope | undef
      WHERE om.user_id=? AND om.role='ADMIN' AND o.locked=FALSE`, [userId],
   )
   const organizationIds = memberships.map(({ id }) => id)
-  const isDemoFixture = userId.toLowerCase().startsWith("e1000000-0000-4000-8000-")
-  if (organizationIds.some((id) => (id.toLowerCase() === demoOrganizationId) !== isDemoFixture)) {
+  if (organizationIds.some((id) => !userMatchesTenant(userId, id))) {
     return { master, organizationIds: [] }
   }
   return { master, organizationIds }
@@ -240,7 +239,7 @@ export const createAdminUser = async (
   const targetOrganizationId = organizationId ??
     (!scope.master && scope.organizationIds.length === 1 ? scope.organizationIds[0] : undefined)
   if (!scope.master && !targetOrganizationId) return "organization-required" as const
-  if (targetOrganizationId && (targetOrganizationId.toLowerCase() === demoOrganizationId ||
+  if (targetOrganizationId && (isDemoOrganization(targetOrganizationId) ||
     (!scope.master && !scope.organizationIds.includes(targetOrganizationId)))) return "forbidden" as const
   if (scope.master && targetOrganizationId) {
     const organizations = await databasePool().query<Array<{ id: string }>>(
