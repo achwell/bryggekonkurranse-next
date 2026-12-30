@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import type { ClosedRoundResults, CompetitionArchiveAccess, CompetitionDetails, CompetitionResultsPreview, CompetitionStatus, CompetitionWrite, JudgingPanel, JudgingRound, JudgingRoundInfo, JudgingRoundWrite, JudgingSite, JudgingStage, JudgingWorkspace, OrganizerAssignment, OwnBeerResult, PublishedCompetitionResults, PublishedJudgeReview, PublishedRoundResults, RankedBeerResult } from "@/api/generated/types.gen"
 import type { CompletedJudgeSheet, EntryFieldValue, JudgeAssignment, JudgeQualification } from "@/api/generated/types.gen"
 import { databasePool } from "@/server/authDatabase"
+import { isDemoFixtureUser, isDemoOrganization, organizationsShareTenant, userMatchesTenant } from "@/server/demoTenantBoundary"
 import { normalizePageIndex } from "@/server/listPage"
 import type { PagedList } from "@/types"
 
@@ -83,7 +84,6 @@ const validLocalDate = (value: string) => {
 }
 const allStages: JudgingStage[] = ["PRELIMINARY", "CATEGORY_FINAL", "OVERALL_FINAL"]
 const demoOrganizationId = "00000000-0000-0000-0000-000000000001"
-const isDemoOrganization = (organizationId: string | null) => organizationId?.toLowerCase() === demoOrganizationId
 const isCompetitionStatus = (value: string): value is CompetitionStatus =>
   value === "PLANNING" || value === "REGISTRATION" || value === "JUDGING" || value === "COMPLETED" || value === "ARCHIVED"
 
@@ -120,10 +120,11 @@ const resolveOrganization = async (
   const memberships = await connection.query<Array<{ organizationId: string }>>(
     `SELECT om.organization_id AS organizationId FROM organization_memberships om JOIN organizations o ON o.id=om.organization_id
      WHERE om.user_id=? AND o.locked=FALSE AND om.role IN ('ADMIN','ORGANIZER')
-       AND (? IS NULL OR om.organization_id=?) ORDER BY o.name LIMIT 1`,
+       AND (? IS NULL OR om.organization_id=?) ORDER BY o.name`,
     [actorId, requestedId ?? null, requestedId ?? null],
   )
-  return memberships[0] ? { type: "ok", organizationId: memberships[0].organizationId } : { type: "forbidden" }
+  const matchingMembership = memberships.find(({ organizationId }) => userMatchesTenant(actorId, organizationId))
+  return matchingMembership ? { type: "ok", organizationId: matchingMembership.organizationId } : { type: "forbidden" }
 }
 
 const manageCompetition = async (
@@ -162,6 +163,7 @@ const manageCompetition = async (
   if (!competition) return { type: "not-found" }
   const master = await actorIsMaster(connection, actorId)
   if (master) return { type: "ok", competition }
+  if (!userMatchesTenant(actorId, competition.organizationId)) return { type: "not-found" }
   if (competition.organizationId && await (async () => {
     const lockedRows = await connection.query<Array<{ locked: number | boolean }>>(
       "SELECT locked FROM organizations WHERE id=? LIMIT 1", [competition.organizationId],
@@ -551,6 +553,7 @@ export const disqualifyAssignedCompetitionEntry = async (judgeId: string, compet
     if (!users.length) { await connection.rollback(); return "unauthorized" as const }
     if (!await actorSessionAllowed(connection, judgeId)) { await connection.rollback(); return "unauthorized" as const }
     const master = bool(users[0].isMaster)
+    if (!master && !userMatchesTenant(judgeId, competition.organizationId)) { await connection.rollback(); return "not-found" as const }
     if (!master && bool(competition.organizationLocked)) { await connection.rollback(); return "not-found" as const }
     if (!master && !bool(users[0].isJudge)) { await connection.rollback(); return "forbidden" as const }
     const assignments = await connection.query<Array<{ roundId: string; entryId: string; stage: JudgingStage; roundClosed: number | boolean; disqualificationComment: string | null }>>(
@@ -616,6 +619,7 @@ export const saveCompetitionJudgeReview = async (judgeId: string, competitionId:
     if (!userRows.length) { await connection.rollback(); return "unauthorized" as const }
     if (bool(userRows[0].locked) || !await actorSessionAllowed(connection, judgeId)) { await connection.rollback(); return "unauthorized" as const }
     const master = bool(userRows[0].isMaster)
+    if (!master && !userMatchesTenant(judgeId, competition.organizationId)) { await connection.rollback(); return "not-found" as const }
     if (!master && bool(competition.organizationLocked)) { await connection.rollback(); return "not-found" as const }
     if (!master && !bool(userRows[0].isJudge)) { await connection.rollback(); return "forbidden" as const }
     const assignments = await connection.query<Array<{
@@ -719,6 +723,7 @@ export const listCompetitionJudgeAssignmentsPage = async (judgeId: string, compe
     if (bool(users[0].locked) || (!master && bool(users[0].hasMembership) && !bool(users[0].hasUnlockedMembership))) {
       return "unauthorized" as const
     }
+    if (!master && !userMatchesTenant(judgeId, competition.organizationId)) return "not-found" as const
     if (!master && bool(competition.organizationLocked)) return "not-found" as const
     if (!master && !bool(users[0].isJudge)) return "forbidden" as const
     const where = `e.competition_id=? AND a.judge_id=? AND e.disqualification_comment IS NULL AND LOWER(e.name) LIKE LOWER(?) AND NOT EXISTS(
@@ -1046,6 +1051,7 @@ export const getPublishedCompetitionResults = async (actorId: string, competitio
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) return "not-found" as const
     if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
@@ -1758,11 +1764,12 @@ export const getPublishedEntryJudgeSheetData = async (actorId: string, competiti
     )
     const row = rows[0]
     if (!row) return "not-found" as const
-    const competition = await connection.query<Array<{ name: string; shareCategories: number | boolean; showJudgeNames: number | boolean }>>(
-      "SELECT name, share_category_reviews AS shareCategories, show_judge_names AS showJudgeNames FROM competitions WHERE id=? LIMIT 1", [competitionId],
+    const competition = await connection.query<Array<{ name: string; organizationId: string | null; shareCategories: number | boolean; showJudgeNames: number | boolean }>>(
+      "SELECT name, organization_id AS organizationId, share_category_reviews AS shareCategories, show_judge_names AS showJudgeNames FROM competitions WHERE id=? LIMIT 1", [competitionId],
     )
     const settings = competition[0]
     if (!settings) return "not-found" as const
+    if (!bool(actor.master) && !userMatchesTenant(actorId, settings.organizationId)) return "not-found" as const
     if (!bool(actor.master) && row.brewerId !== actorId) {
       if (!bool(settings.shareCategories)) return "not-found" as const
       const categories = await connection.query<Array<{ found: number | boolean }>>(
@@ -1797,11 +1804,12 @@ export const getClosedRoundEntryJudgeSheetData = async (actorId: string, competi
     if (!actors.length || bool(actors[0].locked) || !await actorSessionAllowed(connection, actorId)) return "unauthorized" as const
     const master = bool(actors[0].master)
     if (!master && !bool(actors[0].brewer)) return "not-found" as const
-    const competitions = await connection.query<Array<{ name: string; shareCategories: number | boolean; showJudgeNames: number | boolean }>>(
-      "SELECT name, share_category_reviews AS shareCategories, show_judge_names AS showJudgeNames FROM competitions WHERE id=? LIMIT 1", [competitionId],
+    const competitions = await connection.query<Array<{ name: string; organizationId: string | null; shareCategories: number | boolean; showJudgeNames: number | boolean }>>(
+      "SELECT name, organization_id AS organizationId, share_category_reviews AS shareCategories, show_judge_names AS showJudgeNames FROM competitions WHERE id=? LIMIT 1", [competitionId],
     )
     const competition = competitions[0]
     if (!competition) return "not-found" as const
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) return "not-found" as const
     const entries = await connection.query<Array<{
       id: string; brewerId: string; disqualificationComment: string | null; styleId: string; versionId: string
       guidelineName: string; versionLabel: string; categoryNumber: number; categoryName: string; styleCode: string; styleName: string
@@ -1873,6 +1881,7 @@ export const getPublishedCompetitionResultsPage = async (
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) return "not-found" as const
     if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
@@ -1947,6 +1956,7 @@ export const getPublishedRoundResultsPage = async (
     if (!competition) return "not-found" as const
     const masters = await connection.query<Array<{ id: string }>>("SELECT user_id AS id FROM user_roles WHERE user_id=? AND role='MASTER' LIMIT 1", [actorId])
     const master = masters.length > 0
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) return "not-found" as const
     if (bool(competition.locked)) return "not-found" as const
     if (!master && !bool(competition.openToAll)) {
       const memberships = competition.organizationId ? await connection.query<Array<{ id: string }>>(
@@ -2248,6 +2258,7 @@ export const getCompetitionDetails = async (actorId: string, competitionId: stri
     if (!competition) return "not-found" as const
     const master = await actorIsMaster(connection, actorId)
     if (competition.organizationId && bool(competition.organizationLocked)) return "not-found" as const
+    if (!master && !userMatchesTenant(actorId, competition.organizationId)) return "not-found" as const
     if (!master && !bool(competition.openToAllBrewers)) {
       const memberships = await connection.query<Array<{ id: string }>>(
         "SELECT user_id AS id FROM organization_memberships WHERE user_id=? AND organization_id=? LIMIT 1",
@@ -2280,6 +2291,8 @@ export const listCompetitionPage = async (actorId: string, options: {
     if (bool(actors[0].locked)) return "unauthorized" as const
     if (!await actorSessionAllowed(connection, actorId)) return "unauthorized" as const
     const master = await actorIsMaster(connection, actorId)
+    const demoActor = isDemoFixtureUser(actorId)
+    if (options.organizationId && !master && isDemoOrganization(options.organizationId) !== demoActor) return "forbidden" as const
     const memberships = await connection.query<Array<{ organizationId: string; role: string }>>(
       "SELECT organization_id AS organizationId, role FROM organization_memberships WHERE user_id=?", [actorId],
     )
@@ -2292,6 +2305,10 @@ export const listCompetitionPage = async (actorId: string, options: {
       "(o.id IS NULL OR o.locked=FALSE)",
     ]
     const values: (string | number)[] = [...organizationIds]
+    if (!master) {
+      conditions.push(demoActor ? "c.organization_id=?" : "(c.organization_id IS NULL OR c.organization_id<>?)")
+      values.push(demoOrganizationId)
+    }
     if (options.organizationId) {
       conditions.push("(?=TRUE OR c.open_to_all_brewers=TRUE OR c.organization_id=?)")
       values.push(master ? 1 : 0, options.organizationId)
@@ -2362,6 +2379,8 @@ export const listCompetitions = async (actorId: string, organizationId?: string)
     const memberships = await connection.query<Array<{ organizationId: string; role: string }>>(
       "SELECT organization_id AS organizationId, role FROM organization_memberships WHERE user_id=?", [actorId],
     )
+    const demoActor = isDemoFixtureUser(actorId)
+    if (organizationId && !master && isDemoOrganization(organizationId) !== demoActor) return "forbidden" as const
     if (organizationId && !master && !memberships.some(({ organizationId: memberOrganizationId }) => memberOrganizationId === organizationId)) {
       return "forbidden" as const
     }
@@ -2369,6 +2388,8 @@ export const listCompetitions = async (actorId: string, organizationId?: string)
     const conditions = ["(o.id IS NULL OR o.locked=FALSE)"]
     const values: (string | number)[] = []
     if (!master) {
+      conditions.push(demoActor ? "c.organization_id=?" : "(c.organization_id IS NULL OR c.organization_id<>?)")
+      values.push(demoOrganizationId)
       if (organizationId) {
         conditions.push("(c.open_to_all_brewers=TRUE OR c.organization_id=?)")
         values.push(organizationId)
@@ -2421,6 +2442,8 @@ export const listCompetitionArchiveAccess = async (actorId: string, organization
     const memberships = await connection.query<Array<{ organizationId: string; role: string }>>(
       "SELECT organization_id AS organizationId, role FROM organization_memberships WHERE user_id=?", [actorId],
     )
+    const demoActor = isDemoFixtureUser(actorId)
+    if (organizationId && !master && isDemoOrganization(organizationId) !== demoActor) return "forbidden" as const
     if (organizationId && !master && !memberships.some(({ organizationId: memberOrganizationId }) => memberOrganizationId === organizationId)) {
       return "forbidden" as const
     }
@@ -2428,6 +2451,8 @@ export const listCompetitionArchiveAccess = async (actorId: string, organization
     const conditions = ["c.status='ARCHIVED'", "(o.id IS NULL OR o.locked=FALSE)"]
     const values: (string | number)[] = []
     if (!master) {
+      conditions.push(demoActor ? "c.organization_id=?" : "(c.organization_id IS NULL OR c.organization_id<>?)")
+      values.push(demoOrganizationId)
       if (organizationId) {
         conditions.push("(c.open_to_all_brewers=TRUE OR c.organization_id=?)")
         values.push(organizationId)
@@ -2475,7 +2500,9 @@ export const listMyJudgeAssignmentCompetitionIds = async (actorId: string) => {
   }
   const rows = await pool.query<Array<{ competitionId: string }>>(
     `SELECT DISTINCT e.competition_id AS competitionId FROM judging_assignments a
-     JOIN beer_entries e ON e.id=a.entry_id WHERE a.judge_id=? ORDER BY e.competition_id`, [actorId],
+     JOIN beer_entries e ON e.id=a.entry_id JOIN competitions c ON c.id=e.competition_id
+     WHERE a.judge_id=? AND ${isDemoFixtureUser(actorId) ? "c.organization_id=?" : "(c.organization_id IS NULL OR c.organization_id<>?)"}
+     ORDER BY e.competition_id`, [actorId, demoOrganizationId],
   )
   return rows.map(({ competitionId }) => competitionId)
 }
@@ -2555,7 +2582,7 @@ export const createCompetition = async (actorId: string, write: CompetitionWrite
     if (write.copyFromCompetitionId) {
       const sourceAccess = await manageCompetition(connection, actorId, write.copyFromCompetitionId)
       if (sourceAccess.type !== "ok") { await connection.rollback(); return sourceAccess.type }
-      if (isDemoOrganization(sourceAccess.competition.organizationId) !== isDemoOrganization(org.organizationId)) {
+      if (!organizationsShareTenant(sourceAccess.competition.organizationId, org.organizationId)) {
         await connection.rollback(); return "forbidden" as const
       }
       source = await sourceSelection(connection, write.copyFromCompetitionId)
@@ -2631,7 +2658,7 @@ export const updateCompetition = async (actorId: string, competitionId: string, 
     const current = managed.competition
     const organization = await resolveOrganization(connection, actorId, write.organizationId)
     if (organization.type !== "ok") { await connection.rollback(); return organization.type }
-    if (isDemoOrganization(current.organizationId) !== isDemoOrganization(organization.organizationId)) {
+    if (!organizationsShareTenant(current.organizationId, organization.organizationId)) {
       await connection.rollback(); return "forbidden" as const
     }
     if (!isCompetitionStatus(write.status)) { await connection.rollback(); return "invalid" as const }

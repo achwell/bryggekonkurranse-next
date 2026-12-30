@@ -3,6 +3,7 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 
 import { databasePool } from "@/server/authDatabase"
+import { userMatchesTenant } from "@/server/demoTenantBoundary"
 
 export type OrganizationRecord = {
   id: string
@@ -50,6 +51,7 @@ export const organizationMembershipAccess = async (organizationId: string, actor
   if (rows.length === 0) return "not-found" as const
   if (rows[0].actorLocked === null || rows[0].actorLocked === true || rows[0].actorLocked === 1) return "forbidden" as const
   if (await isMasterUser(actorId)) return "allowed" as const
+  if (!userMatchesTenant(actorId, organizationId)) return "forbidden" as const
   if (rows[0].locked === true || rows[0].locked === 1 || rows[0].memberRole !== "ADMIN") return "forbidden" as const
   return "allowed" as const
 }
@@ -72,6 +74,7 @@ export const listOrganizationMemberships = async (organizationId: string): Promi
 
 export const saveOrganizationMembership = async (
   organizationId: string,
+  actorId: string,
   membership: OrganizationMembership,
 ) => {
   const connection = await databasePool().getConnection()
@@ -92,6 +95,14 @@ export const saveOrganizationMembership = async (
     if (userRows.length === 0) {
       await connection.rollback()
       return "user-not-found" as const
+    }
+    if (membership.member && !userMatchesTenant(membership.userId, organizationId)) {
+      await connection.rollback()
+      return "tenant-mismatch" as const
+    }
+    if (!await isMasterUser(actorId) && !userMatchesTenant(actorId, organizationId)) {
+      await connection.rollback()
+      return "tenant-mismatch" as const
     }
     await connection.query("DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ?", [organizationId, membership.userId])
     if (membership.member) {

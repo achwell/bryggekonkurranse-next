@@ -59,13 +59,14 @@ export async function PUT(request: NextRequest, context: Context) {
     }
     const parsed = zSetMembershipBody.safeParse(body)
     if (!parsed.success) return new Response(null, { status: 400, headers: noStore })
-    const outcome = await saveOrganizationMembership(organizationId, {
+    const outcome = await saveOrganizationMembership(organizationId, authorization.userId, {
       ...parsed.data,
       member: parsed.data.member ?? true,
       roles: [...new Set(parsed.data.roles)],
     })
     if (outcome === "organization-not-found") return new Response(null, { status: 404, headers: noStore })
     if (outcome === "user-not-found") return new Response(null, { status: 404, headers: noStore })
+    if (outcome === "tenant-mismatch") return new Response(null, { status: 403, headers: noStore })
     return new Response(null, { status: 200, headers: noStore })
   } catch (error) {
     console.error("Next.js organization membership update failed", error)
