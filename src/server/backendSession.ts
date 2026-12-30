@@ -1,8 +1,10 @@
 import "server-only"
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
+import { performance } from "node:perf_hooks"
 import type { NextRequest } from "next/server"
 import { isSessionAccountAuthorized } from "@/server/authDatabase"
+import { observeAuthorizationSeconds } from "@/server/metrics"
 
 export const backendSessionCookie = "brygge_session"
 
@@ -45,9 +47,23 @@ const openSession = (value: string | undefined): SessionPayload | undefined => {
 }
 
 export const getAuthenticatedUserId = async (request: NextRequest) => {
-  const session = openSession(request.cookies.get(backendSessionCookie)?.value)
-  if (!session || !await isSessionAccountAuthorized(session.userId, session.credentialStamp)) return undefined
-  return session.userId
+  const startedAt = performance.now()
+  let result: "granted" | "denied" | "expired" | "error" = "denied"
+  try {
+    const session = openSession(request.cookies.get(backendSessionCookie)?.value)
+    if (!session) return undefined
+    if (!await isSessionAccountAuthorized(session.userId, session.credentialStamp)) {
+      result = "expired"
+      return undefined
+    }
+    result = "granted"
+    return session.userId
+  } catch (error) {
+    result = "error"
+    throw error
+  } finally {
+    observeAuthorizationSeconds(result, (performance.now() - startedAt) / 1000)
+  }
 }
 
 export const nextSessionCookieHeader = (userId: string, credentialStamp: string, secure: boolean) => {
